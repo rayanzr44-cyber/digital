@@ -1,0 +1,146 @@
+'use client';
+
+import React, { useState } from 'react';
+import { Check, Plus, ShoppingBag } from 'lucide-react';
+import { useCart } from '@/context/CartContext';
+import ProductArtwork from '@/components/ui/ProductArtwork';
+import { cn, formatPrice, resolveProductMerchandising } from '@/lib/utils';
+
+export default function ProductCard({
+  product,
+  index = 0,
+  currency = 'DZD',
+}) {
+  const { items, addItem, openCart } = useCart();
+  const [justAdded, setJustAdded] = useState(false);
+
+  const { badges, inStock, visualKey } =
+    resolveProductMerchandising(product, index);
+
+  const cartEntry = items.find((item) => item.id === product.id);
+  const inCartQty = cartEntry?.quantity || 0;
+  const reachedMaxStock = inCartQty >= Number(product.quantity ?? 0);
+
+  const handleAddToCart = () => {
+    if (!inStock || reachedMaxStock) {
+      if (inCartQty > 0) openCart();
+      return;
+    }
+    addItem({ ...product, visualKey }, 1);
+    setJustAdded(true);
+    window.setTimeout(() => {
+      setJustAdded(false);
+    }, 1200);
+  };
+
+  return (
+    <article className="liquid-card group relative flex flex-col overflow-hidden rounded-2xl">
+      {/* Sharp 4:3 Aspect-Ratio Image Frame with Subtle Hover Zoom — Adapted from 21st.dev Product Card */}
+      <div className="relative aspect-[4/3] w-full overflow-hidden border-b border-line-subtle bg-elevated">
+        <ProductArtwork
+          image={product.image}
+          visualKey={visualKey}
+          alt={product.nameEn}
+        />
+
+        {/* Minimal Overlaid Status Badges ("New", "In Stock") */}
+        <div className="pointer-events-none absolute left-3.5 top-3.5 z-20 flex flex-wrap items-center gap-1.5">
+          {badges.map((badge) => (
+            <span
+              key={badge.label}
+              className={cn(
+                'num-tabular inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium tracking-tight backdrop-blur-md',
+                badge.tone === 'accent' &&
+                  'border border-accent-border bg-accent text-accent-fg shadow-sm',
+                badge.tone === 'neutral' &&
+                  'border border-line-subtle bg-surface/85 text-ink-primary',
+                badge.tone === 'muted' &&
+                  'border border-line-subtle bg-elevated/90 text-ink-muted'
+              )}
+            >
+              {badge.label}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* Card Content */}
+      <div className="flex flex-1 flex-col justify-between p-5">
+        <div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[11px] uppercase tracking-wider text-ink-muted">
+              {product.category?.nameEn || 'Digital Access'}
+            </span>
+            <span className="num-tabular text-[11px] text-ink-muted">
+              {inStock ? `${product.quantity} in stock` : 'Unavailable'}
+            </span>
+          </div>
+
+          <h3 className="mt-2 line-clamp-1 text-base font-semibold tracking-tight text-ink-primary transition-colors duration-200 group-hover:text-accent">
+            {product.nameEn}
+          </h3>
+
+          <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-ink-secondary">
+            {product.descriptionEn ||
+              'Verified digital access with instant PDF ticket and WhatsApp activation.'}
+          </p>
+        </div>
+
+        {/* Bold Tabular Pricing + Clean "Add to Cart" Action */}
+        <div className="mt-5 flex items-end justify-between gap-3 border-t border-line-subtle pt-4">
+          <div className="flex flex-col">
+            <span className="text-[11px] text-ink-muted">Instant Access</span>
+            <span className="num-tabular text-lg font-semibold tracking-tight text-ink-primary">
+              {formatPrice(product.price, currency)}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleAddToCart}
+            disabled={!inStock}
+            aria-label={
+              !inStock
+                ? `${product.nameEn} is out of stock`
+                : `Add ${product.nameEn} to cart`
+            }
+            className={cn(
+              'focus-ring inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-medium transition-all duration-200 ease-executive',
+              !inStock
+                ? 'cursor-not-allowed border border-line-subtle bg-elevated text-ink-muted opacity-60'
+                : justAdded
+                  ? 'bg-accent text-accent-fg shadow-sm'
+                  : inCartQty > 0
+                    ? 'border border-accent-border bg-accent-soft text-accent hover:bg-accent hover:text-accent-fg'
+                    : 'bg-accent text-accent-fg shadow-sm hover:bg-accent-hover active:scale-[0.98]'
+            )}
+          >
+            {justAdded ? (
+              <>
+                <Check className="h-3.5 w-3.5" strokeWidth={2} />
+                <span>Added</span>
+              </>
+            ) : !inStock ? (
+              <span>Sold Out</span>
+            ) : reachedMaxStock ? (
+              <>
+                <ShoppingBag className="h-3.5 w-3.5" strokeWidth={1.8} />
+                <span className="num-tabular">In Cart ({inCartQty})</span>
+              </>
+            ) : inCartQty > 0 ? (
+              <>
+                <Plus className="h-3.5 w-3.5" strokeWidth={2} />
+                <span className="num-tabular">Add ({inCartQty})</span>
+              </>
+            ) : (
+              <>
+                <ShoppingBag className="h-3.5 w-3.5" strokeWidth={1.8} />
+                <span>Add to Cart</span>
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}

@@ -1,0 +1,95 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      String   @default("EMPLOYEE")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model RolePermission {
+  id          String   @id @default(cuid())
+  role        String   @unique
+  permissions String   @default("[]")
+  updatedAt   DateTime @updatedAt
+}
+
+model Category {
+  id            String    @id @default(cuid())
+  nameEn        String
+  nameAr        String    @default("")
+  nameFr        String    @default("")
+  descriptionEn String    @default("")
+  descriptionAr String    @default("")
+  descriptionFr String    @default("")
+  image         String    @default("")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  products      Product[]
+}
+
+model Product {
+  id            String      @id @default(cuid())
+  nameEn        String
+  nameAr        String      @default("")
+  nameFr        String      @default("")
+  descriptionEn String      @default("")
+  descriptionAr String      @default("")
+  descriptionFr String      @default("")
+  price         Float
+  quantity      Int         @default(0)
+  image         String      @default("")
+  categoryId    String
+  category      Category    @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  orderItems    OrderItem[]
+}
+
+model Order {
+  id            String      @id @default(cuid())
+  customerName  String
+  customerEmail String      @default("")
+  customerPhone String
+  paymentMethod String
+  status        String      @default("PENDING")
+  totalAmount   Float
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  items         OrderItem[]
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+  quantity  Int
+  price     Float
+}
+
+model Setting {
+  id    String @id @default(cuid())
+  key   String @unique
+  value String @default("")
+}
+
+model StoreVisitor {
+  id         String   @id @default(cuid())
+  visitorKey String   @unique
+  firstPath  String   @default("/")
+  visitCount Int      @default(1)
+  lastSeenAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+}
