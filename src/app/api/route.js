@@ -10,6 +10,7 @@ export function buildApiManifest() {
     endpoints: {
       health: 'GET /api',
       auth: {
+        register: 'POST /api/auth/register',
         login: 'POST /api/auth/login',
         logout: 'POST /api/auth/logout',
         me: 'GET /api/auth/me',

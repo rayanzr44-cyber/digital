@@ -28,7 +28,7 @@ export function UnifiedAuthCard({
     login,
     register,
   } = useClientAuth();
-  const { t } = useLanguage();
+  const { locale, t } = useLanguage();
 
   const [localMode, setLocalMode] = useState(initialMode);
   const mode = standalone ? localMode : authModalMode;
@@ -51,19 +51,42 @@ export function UnifiedAuthCard({
   const handleSubmit = async (event) => {
     event.preventDefault();
     setErrorMsg('');
-    if (!identifier.trim() || !password) return;
+
+    const trimmedIdentifier = identifier.trim();
+    if (!trimmedIdentifier || trimmedIdentifier.length < 3) {
+      setErrorMsg(
+        locale === 'ar'
+          ? 'يرجى إدخال اسم مستخدم (3 أحرف على الأقل) أو بريد إلكتروني صالح.'
+          : locale === 'fr'
+            ? 'Veuillez saisir un nom d’utilisateur (min. 3 caractères) ou un e-mail valide.'
+            : 'Please enter a username (at least 3 characters) or a valid email address.'
+      );
+      return;
+    }
+
+    if (!password || password.length < 6) {
+      setErrorMsg(
+        locale === 'ar'
+          ? 'يجب أن تتكون كلمة المرور من 6 أحرف على الأقل.'
+          : locale === 'fr'
+            ? 'Le mot de passe doit contenir au moins 6 caractères.'
+            : 'Password must be at least 6 characters long.'
+      );
+      return;
+    }
 
     setSubmitting(true);
     try {
       if (isRegister) {
-        await register(identifier.trim(), password);
+        await register(trimmedIdentifier, password, locale);
         setIdentifier('');
         setPassword('');
         if (standalone) {
+          router.refresh();
           router.push('/account');
         }
       } else {
-        const result = await login(identifier.trim(), password);
+        const result = await login(trimmedIdentifier, password, locale);
         setIdentifier('');
         setPassword('');
         if (result?.accountType === 'STAFF') {
@@ -144,15 +167,15 @@ export function UnifiedAuthCard({
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
         {errorMsg && (
           <div
             role="alert"
-            className="flex items-start gap-2.5 rounded-xl border border-line-strong bg-elevated p-3 text-xs text-ink-primary"
+            className="flex items-start gap-2.5 rounded-xl border border-accent-border bg-accent-soft p-3 text-xs font-medium text-ink-primary"
           >
             <AlertCircle
               className="mt-0.5 h-4 w-4 shrink-0 text-accent"
-              strokeWidth={1.8}
+              strokeWidth={1.9}
             />
             <span>{errorMsg}</span>
           </div>
@@ -163,9 +186,7 @@ export function UnifiedAuthCard({
             htmlFor="unified-auth-identifier"
             className="block text-xs font-medium text-ink-secondary"
           >
-            {isRegister
-              ? t.clientAuth.usernameLabel
-              : t.clientAuth.identifierLabel || t.clientAuth.usernameLabel}
+            {t.clientAuth.identifierLabel || t.clientAuth.usernameLabel}
           </label>
           <div className="relative">
             <User
@@ -179,14 +200,15 @@ export function UnifiedAuthCard({
               required
               minLength={3}
               maxLength={120}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               autoComplete="username"
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
               placeholder={
-                isRegister
-                  ? t.clientAuth.usernamePlaceholder
-                  : t.clientAuth.identifierPlaceholder ||
-                    t.clientAuth.usernamePlaceholder
+                t.clientAuth.identifierPlaceholder ||
+                t.clientAuth.usernamePlaceholder
               }
               className="focus-ring h-11 w-full rounded-xl border border-line-subtle bg-elevated/80 ps-10 pe-3.5 text-xs text-ink-primary placeholder:text-ink-muted"
             />

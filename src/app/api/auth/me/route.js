@@ -9,6 +9,8 @@ import {
   setVisitSessionCookie,
 } from '@/lib/clientAuth';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request) {
   try {
     // 1. Check for authenticated STAFF session
@@ -33,21 +35,29 @@ export async function GET(request) {
       const visitCookie = readCookieValue(request, CLIENT_VISIT_COOKIE);
 
       if (visitCookie !== client.id) {
-        const updated = await prisma.client.update({
-          where: { id: client.id },
-          data: {
-            visitCount: { increment: 1 },
-            lastVisitAt: new Date(),
-          },
-          select: PUBLIC_CLIENT_SELECT,
-        });
+        let safeClient = client;
+        try {
+          const updated = await prisma.client.update({
+            where: { id: client.id },
+            data: {
+              visitCount: { increment: 1 },
+              lastVisitAt: new Date(),
+            },
+            select: PUBLIC_CLIENT_SELECT,
+          });
 
-        const safeClient = {
-          ...updated,
-          accountType: 'CLIENT',
-          role: 'CLIENT',
-          canHandleMessages: false,
-        };
+          safeClient = {
+            ...updated,
+            accountType: 'CLIENT',
+            role: 'CLIENT',
+            canHandleMessages: false,
+          };
+        } catch (visitErr) {
+          console.warn(
+            'Non-fatal visitCount update error on /api/auth/me:',
+            visitErr?.message
+          );
+        }
 
         const response = NextResponse.json(
           {
@@ -60,7 +70,7 @@ export async function GET(request) {
           },
           { headers: { 'Cache-Control': 'no-store, max-age=0' } }
         );
-        return setVisitSessionCookie(response, updated.id);
+        return setVisitSessionCookie(response, safeClient.id, request);
       }
 
       return NextResponse.json(
@@ -76,6 +86,7 @@ export async function GET(request) {
       );
     }
 
+    // Missing or invalid cookie — handled gracefully without error
     return NextResponse.json(
       {
         authenticated: false,
@@ -88,17 +99,15 @@ export async function GET(request) {
       { headers: { 'Cache-Control': 'no-store, max-age=0' } }
     );
   } catch (error) {
-    console.error('Error reading unified session:', error);
+    console.error('Error reading unified session in /api/auth/me:', error);
     return NextResponse.json(
       {
-        authenticated: false,
-        accountType: null,
-        role: null,
-        canHandleMessages: false,
-        user: null,
-        client: null,
+        error: 'Session verification temporarily unavailable',
       },
-      { status: 500 }
+      {
+        status: 503,
+        headers: { 'Cache-Control': 'no-store, max-age=0' },
+      }
     );
   }
 }

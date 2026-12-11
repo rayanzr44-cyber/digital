@@ -33,7 +33,7 @@ export default function NotificationBell({
     try {
       const res = await fetch(
         `/api/notifications/unread?scope=${encodeURIComponent(scope)}`,
-        { cache: 'no-store' }
+        { credentials: 'include', cache: 'no-store' }
       );
       if (!res.ok) return;
       const data = await res.json();

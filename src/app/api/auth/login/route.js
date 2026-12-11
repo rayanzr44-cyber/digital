@@ -7,32 +7,46 @@ import {
   attachUnifiedSessionCookie,
   PUBLIC_CLIENT_SELECT,
 } from '@/lib/clientAuth';
+import {
+  getAuthErrorMessage,
+  resolveRequestLocale,
+} from '@/lib/authMessages';
 
 export async function POST(request) {
+  let locale = resolveRequestLocale(request);
+
   try {
     let body;
     try {
       body = await request.json();
     } catch {
       return NextResponse.json(
-        { error: 'Invalid JSON request body' },
+        {
+          code: 'INVALID_JSON',
+          error: getAuthErrorMessage('INVALID_JSON', locale),
+        },
         { status: 400 }
       );
     }
 
+    locale = resolveRequestLocale(request, body?.locale);
+
     const rawIdentifier =
-      typeof body?.identifier === 'string'
+      typeof body?.identifier === 'string' && body.identifier.trim()
         ? body.identifier.trim()
-        : typeof body?.username === 'string'
+        : typeof body?.username === 'string' && body.username.trim()
           ? body.username.trim()
-          : typeof body?.email === 'string'
+          : typeof body?.email === 'string' && body.email.trim()
             ? body.email.trim()
             : '';
     const password = typeof body?.password === 'string' ? body.password : '';
 
     if (!rawIdentifier || !password) {
       return NextResponse.json(
-        { error: 'Username / email and password are required' },
+        {
+          code: 'MISSING_CREDENTIALS',
+          error: getAuthErrorMessage('MISSING_CREDENTIALS', locale),
+        },
         { status: 400 }
       );
     }
@@ -66,22 +80,28 @@ export async function POST(request) {
 
         const { token, expiresIn, expiresAt } = signApiToken(safeStaff);
 
-        const response = NextResponse.json({
-          accountType: 'STAFF',
-          role: safeStaff.role,
-          canHandleMessages,
-          redirectUrl: '/admin',
-          expiresIn,
-          expiresAt,
-          user: safeStaff,
-          client: null,
-        });
+        const response = NextResponse.json(
+          {
+            authenticated: true,
+            accountType: 'STAFF',
+            role: safeStaff.role,
+            canHandleMessages,
+            redirectUrl: '/admin',
+            expiresIn,
+            expiresAt,
+            user: safeStaff,
+            client: null,
+          },
+          { headers: { 'Cache-Control': 'no-store, max-age=0' } }
+        );
 
-        return attachUnifiedSessionCookie(response, token, expiresIn);
+        return attachUnifiedSessionCookie(response, token, expiresIn, {
+          request,
+        });
       }
     }
 
-    // 2. Not matched as Staff -> check `Client` table (case-insensitive username)
+    // 2. Not matched as Staff -> check `Client` table (case-insensitive username/email)
     const clientRecord = await prisma.client.findFirst({
       where: {
         username: {
@@ -97,14 +117,26 @@ export async function POST(request) {
         clientRecord.passwordHash
       );
       if (validClientPass) {
-        const updatedClient = await prisma.client.update({
-          where: { id: clientRecord.id },
-          data: {
-            visitCount: { increment: 1 },
-            lastVisitAt: new Date(),
-          },
-          select: PUBLIC_CLIENT_SELECT,
-        });
+        let updatedClient = clientRecord;
+        try {
+          updatedClient = await prisma.client.update({
+            where: { id: clientRecord.id },
+            data: {
+              visitCount: { increment: 1 },
+              lastVisitAt: new Date(),
+            },
+            select: PUBLIC_CLIENT_SELECT,
+          });
+        } catch (visitErr) {
+          console.warn('Non-fatal visitCount update error on login:', visitErr?.message);
+          updatedClient = {
+            id: clientRecord.id,
+            username: clientRecord.username,
+            visitCount: clientRecord.visitCount,
+            lastVisitAt: clientRecord.lastVisitAt,
+            createdAt: clientRecord.createdAt,
+          };
+        }
 
         const safeClient = {
           ...updatedClient,
@@ -115,32 +147,49 @@ export async function POST(request) {
 
         const { token, expiresIn, expiresAt } = signClientToken(safeClient);
 
-        const response = NextResponse.json({
-          accountType: 'CLIENT',
-          role: 'CLIENT',
-          canHandleMessages: false,
-          redirectUrl: '/',
-          expiresIn,
-          expiresAt,
-          client: safeClient,
-          user: null,
-        });
+        const response = NextResponse.json(
+          {
+            authenticated: true,
+            accountType: 'CLIENT',
+            role: 'CLIENT',
+            canHandleMessages: false,
+            redirectUrl: '/',
+            expiresIn,
+            expiresAt,
+            client: safeClient,
+            user: null,
+          },
+          { headers: { 'Cache-Control': 'no-store, max-age=0' } }
+        );
 
         return attachUnifiedSessionCookie(response, token, expiresIn, {
           clientId: safeClient.id,
+          request,
         });
       }
     }
 
     return NextResponse.json(
-      { error: 'Invalid username or password' },
+      {
+        code: 'INVALID_CREDENTIALS',
+        error: getAuthErrorMessage('INVALID_CREDENTIALS', locale),
+      },
       { status: 401 }
     );
   } catch (error) {
+    const isDbError =
+      typeof error?.code === 'string' && error.code.startsWith('P1');
     console.error('Error during unified login:', error);
+
     return NextResponse.json(
-      { error: 'Authentication failed' },
-      { status: 500 }
+      {
+        code: isDbError ? 'DB_ERROR' : 'AUTH_FAILED',
+        error: getAuthErrorMessage(
+          isDbError ? 'DB_ERROR' : 'AUTH_FAILED',
+          locale
+        ),
+      },
+      { status: isDbError ? 503 : 500 }
     );
   }
 }

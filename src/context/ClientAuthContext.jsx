@@ -25,6 +25,14 @@ const ClientAuthContext = createContext({
   refreshClient: async () => {},
 });
 
+async function safeParseJson(res) {
+  try {
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
 export function ClientAuthProvider({ children }) {
   const [accountType, setAccountType] = useState(null);
   const [staffUser, setStaffUser] = useState(null);
@@ -35,14 +43,23 @@ export function ClientAuthProvider({ children }) {
 
   const refreshClient = useCallback(async () => {
     try {
-      const res = await fetch('/api/auth/me', { cache: 'no-store' });
+      const res = await fetch('/api/auth/me', {
+        method: 'GET',
+        credentials: 'include',
+        cache: 'no-store',
+      });
+
+      // On transient 500/503 server/DB cold-start errors, preserve current state instead of dropping session
       if (!res.ok) {
-        setAccountType(null);
-        setStaffUser(null);
-        setClient(null);
+        if (res.status === 401 || res.status === 403) {
+          setAccountType(null);
+          setStaffUser(null);
+          setClient(null);
+        }
         return null;
       }
-      const data = await res.json();
+
+      const data = await safeParseJson(res);
       if (data?.accountType === 'STAFF' && data?.user) {
         setAccountType('STAFF');
         setStaffUser(data.user);
@@ -55,14 +72,15 @@ export function ClientAuthProvider({ children }) {
         setStaffUser(null);
         return data.client;
       }
-      setAccountType(null);
-      setStaffUser(null);
-      setClient(null);
+
+      if (data?.authenticated === false) {
+        setAccountType(null);
+        setStaffUser(null);
+        setClient(null);
+      }
       return null;
     } catch {
-      setAccountType(null);
-      setStaffUser(null);
-      setClient(null);
+      // Network offline blip on mobile — do not wipe active in-memory session
       return null;
     } finally {
       setLoading(false);
@@ -71,6 +89,16 @@ export function ClientAuthProvider({ children }) {
 
   useEffect(() => {
     refreshClient();
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        refreshClient();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
   }, [refreshClient]);
 
   const openAuthModal = useCallback((mode = 'login') => {
@@ -82,18 +110,21 @@ export function ClientAuthProvider({ children }) {
     setAuthModalOpen(false);
   }, []);
 
-  const login = useCallback(async (identifier, password) => {
+  const login = useCallback(async (identifier, password, locale = 'en') => {
     const res = await fetch('/api/auth/login', {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ identifier, password }),
+      body: JSON.stringify({ identifier, password, locale }),
     });
-    const payload = await res.json();
+    const payload = await safeParseJson(res);
     if (!res.ok) {
-      throw new Error(payload?.error || 'Sign in failed');
+      throw new Error(
+        payload?.error || `Sign in failed (HTTP ${res.status})`
+      );
     }
 
-    if (payload.accountType === 'STAFF' && payload.user) {
+    if (payload?.accountType === 'STAFF' && payload?.user) {
       setAccountType('STAFF');
       setStaffUser(payload.user);
       setClient(null);
@@ -102,24 +133,27 @@ export function ClientAuthProvider({ children }) {
     }
 
     setAccountType('CLIENT');
-    setClient(payload.client || null);
+    setClient(payload?.client || null);
     setStaffUser(null);
     setAuthModalOpen(false);
     return payload;
   }, []);
 
-  const register = useCallback(async (username, password) => {
-    const res = await fetch('/api/client/register', {
+  const register = useCallback(async (username, password, locale = 'en') => {
+    const res = await fetch('/api/auth/register', {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify({ username, password, locale }),
     });
-    const payload = await res.json();
+    const payload = await safeParseJson(res);
     if (!res.ok) {
-      throw new Error(payload?.error || 'Registration failed');
+      throw new Error(
+        payload?.error || `Registration failed (HTTP ${res.status})`
+      );
     }
     setAccountType('CLIENT');
-    setClient(payload.client || null);
+    setClient(payload?.client || null);
     setStaffUser(null);
     setAuthModalOpen(false);
     return payload;
@@ -127,7 +161,10 @@ export function ClientAuthProvider({ children }) {
 
   const logout = useCallback(async () => {
     try {
-      await fetch('/api/auth/logout', { method: 'POST' });
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include',
+      });
     } finally {
       setAccountType(null);
       setStaffUser(null);

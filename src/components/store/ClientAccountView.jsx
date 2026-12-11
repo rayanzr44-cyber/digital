@@ -96,7 +96,10 @@ function AccountWorkspace() {
     }
     setLoadingOrders(true);
     try {
-      const res = await fetch('/api/client/orders', { cache: 'no-store' });
+      const res = await fetch('/api/client/orders', {
+        credentials: 'include',
+        cache: 'no-store',
+      });
       if (!res.ok) return;
       const data = await res.json();
       if (Array.isArray(data?.orders)) setOrders(data.orders);

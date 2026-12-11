@@ -79,6 +79,23 @@ function hasNonStaffSession(request) {
  * Resolves the authenticated STAFF session (`accountType === "STAFF"`).
  * Always loads live role, canHandleMessages, and RBAC permissions from PostgreSQL.
  */
+async function findStaffUserWithRetry(userId) {
+  const select = {
+    id: true,
+    name: true,
+    email: true,
+    role: true,
+    canHandleMessages: true,
+  };
+  try {
+    return await prisma.user.findUnique({ where: { id: userId }, select });
+  } catch (err) {
+    console.warn('Transient DB error reading staff session, retrying once:', err?.message);
+    await new Promise((r) => setTimeout(r, 250));
+    return prisma.user.findUnique({ where: { id: userId }, select });
+  }
+}
+
 export async function getAuthenticatedSession(request = null) {
   const candidates = collectCandidateTokens(request);
   for (const token of candidates) {
@@ -87,16 +104,7 @@ export async function getAuthenticatedSession(request = null) {
       payload?.sub &&
       (payload.accountType === 'STAFF' || STAFF_ROLES.includes(payload.role))
     ) {
-      const dbUser = await prisma.user.findUnique({
-        where: { id: payload.sub },
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          role: true,
-          canHandleMessages: true,
-        },
-      });
+      const dbUser = await findStaffUserWithRetry(payload.sub);
       if (dbUser && STAFF_ROLES.includes(dbUser.role)) {
         const permissions = await getRolePermissionsFromDb(dbUser.role);
         const canHandleMessages =
