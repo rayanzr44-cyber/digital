@@ -2,10 +2,8 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { PERMISSIONS } from '@/lib/permissions';
 import { requireApiPermission } from '@/lib/apiAuth';
-import { generateReceiptPdfBuffer } from '@/lib/receiptPdf';
-import { sendOrderToVendorWhatsApp } from '@/lib/whatsapp';
 
-const VALID_STATUSES = new Set(['PENDING', 'COMPLETED', 'CANCELLED']);
+const VALID_STATUSES = new Set(['PENDING', 'ACCEPTED', 'COMPLETED', 'CANCELLED']);
 
 export async function GET(request) {
   try {
@@ -24,7 +22,10 @@ export async function GET(request) {
     if (statusFilter) {
       if (!VALID_STATUSES.has(statusFilter)) {
         return NextResponse.json(
-          { error: 'Invalid status filter. Allowed: PENDING, COMPLETED, CANCELLED' },
+          {
+            error:
+              'Invalid status filter. Allowed: PENDING, ACCEPTED, COMPLETED, CANCELLED',
+          },
           { status: 400 }
         );
       }
@@ -38,6 +39,21 @@ export async function GET(request) {
           include: {
             product: true,
           },
+        },
+        assignedTo: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            role: true,
+          },
+        },
+        messages: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+        },
+        _count: {
+          select: { messages: true },
         },
       },
       orderBy: {
@@ -72,7 +88,6 @@ export async function POST(request) {
       customerEmail = '',
       customerPhone,
       items,
-      locale = 'en',
     } = body || {};
 
     if (!customerName || typeof customerName !== 'string' || !customerName.trim()) {
@@ -105,8 +120,8 @@ export async function POST(request) {
         );
       }
 
-      const qty = parseInt(item.quantity, 10);
-      if (!Number.isInteger(qty) || qty <= 0) {
+      const rawQty = Number(item.quantity);
+      if (!Number.isInteger(rawQty) || rawQty <= 0) {
         return NextResponse.json(
           { error: `Invalid quantity for product ${item.productId}` },
           { status: 400 }
@@ -116,7 +131,7 @@ export async function POST(request) {
       const productId = item.productId.trim();
       requestedByProduct.set(
         productId,
-        (requestedByProduct.get(productId) || 0) + qty
+        (requestedByProduct.get(productId) || 0) + rawQty
       );
     }
 
@@ -188,8 +203,9 @@ export async function POST(request) {
           customerEmail:
             typeof customerEmail === 'string' ? customerEmail.trim() : '',
           customerPhone: customerPhone.trim(),
-          paymentMethod: 'WHATSAPP',
+          paymentMethod: 'IN_APP_CHAT',
           status: 'PENDING',
+          assignedToId: null,
           totalAmount,
           items: {
             create: orderItemsData,
@@ -219,72 +235,12 @@ export async function POST(request) {
     const storeName = settingsMap.store_name || 'Star Services';
     const currency = settingsMap.currency || 'DZD';
 
-    // 1. Generate compact 80mm cash-register PDF receipt ticket immediately on the server
-    const receiptFilename = `receipt-${createdOrder.id}.pdf`;
-    const pdfBuffer = await generateReceiptPdfBuffer({
-      ...createdOrder,
-      storeName,
-      currency,
-    });
-
-    const reqOrigin = new URL(request.url).origin.replace(/\/$/, '');
-    const relativePdfUrl = `/api/orders/${createdOrder.id}/receipt`;
-    const relativeDownloadUrl = `/api/orders/${createdOrder.id}/receipt?download=1`;
-    const absolutePdfUrl = `${reqOrigin}${relativePdfUrl}`;
-
-    // 2. Automatically dispatch order summary + attached PDF receipt to ALL saved vendor WhatsApp numbers
-    const dispatchTask = sendOrderToVendorWhatsApp({
-      order: createdOrder,
-      storeName,
-      currency,
-      pdfBuffer,
-      filename: receiptFilename,
-      receiptPdfUrl: absolutePdfUrl,
-      locale,
-    }).catch((dispatchError) => {
-      console.error('Automatic WhatsApp dispatch failed:', dispatchError);
-      return { attempted: true, sent: false, sentCount: 0, failedCount: 0, recipientCount: 0 };
-    });
-
-    // Keep checkout responsive: wait briefly for Green-API, then let remaining uploads finish in the background
-    const backgroundTimeout = new Promise((resolve) =>
-      setTimeout(() => resolve({ queuedInBackground: true }), 4000)
-    );
-    const dispatchOutcome = await Promise.race([
-      dispatchTask,
-      backgroundTimeout,
-    ]);
-
     return NextResponse.json(
       {
         ...createdOrder,
         storeName,
         currency,
-        receipt: {
-          filename: receiptFilename,
-          pdfUrl: relativePdfUrl,
-          absolutePdfUrl,
-          downloadUrl: relativeDownloadUrl,
-          jsonUrl: `/api/orders/${createdOrder.id}/receipt?format=json`,
-        },
-        whatsapp: dispatchOutcome.queuedInBackground
-          ? {
-              autoDispatched: true,
-              status: 'DISPATCHING_IN_BACKGROUND',
-            }
-          : {
-              autoDispatched: true,
-              status: dispatchOutcome.sent
-                ? 'SENT'
-                : dispatchOutcome.attempted
-                  ? 'FAILED'
-                  : 'NOT_CONFIGURED',
-              attempted: dispatchOutcome.attempted,
-              sent: dispatchOutcome.sent,
-              recipientCount: dispatchOutcome.recipientCount,
-              sentCount: dispatchOutcome.sentCount,
-              failedCount: dispatchOutcome.failedCount,
-            },
+        redirectUrl: `/orders/${createdOrder.id}`,
       },
       { status: 201 }
     );

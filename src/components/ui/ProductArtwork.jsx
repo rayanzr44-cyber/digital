@@ -53,7 +53,7 @@ const VISUAL_MAP = {
   steam: {
     Icon: Monitor,
     tag: 'STEAM // PC GAMING',
-    lines: ['Instant Account Delivery', 'Full Game Access', 'WhatsApp Support'],
+    lines: ['Instant Account Delivery', 'Full Game Access', 'Live Order Chat'],
   },
   streaming: {
     Icon: Star,

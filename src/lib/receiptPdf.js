@@ -257,7 +257,7 @@ function renderReceipt(doc, autoTable, orderData) {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   doc.setTextColor(...BRAND_MUTED);
-  doc.text('Finalization: Direct via WhatsApp', margin, y);
+  doc.text('Fulfillment: In-App Order Chat', margin, y);
   y += 12;
 
   y = drawDashedSeparator(doc, margin, pageWidth, y);

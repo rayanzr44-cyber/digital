@@ -37,8 +37,9 @@ export function buildApiManifest() {
         checkout: 'POST /api/orders',
         detail: 'GET /api/orders/:id',
         updateStatus: 'PUT /api/orders/:id',
+        accept: 'POST /api/orders/:id/accept',
+        messages: 'GET|POST /api/orders/:id/messages',
         receiptPdf: 'GET /api/orders/:id/receipt?download=1&format=pdf|json',
-        whatsapp: 'GET|POST /api/orders/:id/whatsapp',
       },
       users: {
         list: 'GET /api/users',

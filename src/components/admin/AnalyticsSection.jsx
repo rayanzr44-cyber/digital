@@ -139,7 +139,7 @@ export default function AnalyticsSection() {
           LIVE DB
         </span>
       ),
-      caption: 'All WhatsApp order tickets placed',
+      caption: 'All client orders placed',
     },
   ];
 

@@ -8,13 +8,14 @@ datasource db {
 }
 
 model User {
-  id        String   @id @default(cuid())
-  name      String
-  email     String   @unique
-  password  String
-  role      String   @default("EMPLOYEE")
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id             String   @id @default(cuid())
+  name           String
+  email          String   @unique
+  password       String
+  role           String   @default("EMPLOYEE")
+  assignedOrders Order[]  @relation("AssignedOrders")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 }
 
 model RolePermission {
@@ -61,12 +62,27 @@ model Order {
   customerName  String
   customerEmail String      @default("")
   customerPhone String
-  paymentMethod String
-  status        String      @default("PENDING")
+  paymentMethod String      @default("IN_APP_CHAT")
+  status        String      @default("PENDING") // PENDING, ACCEPTED, COMPLETED, CANCELLED
   totalAmount   Float
+  assignedToId  String?
+  assignedTo    User?       @relation("AssignedOrders", fields: [assignedToId], references: [id], onDelete: SetNull)
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
   items         OrderItem[]
+  messages      Message[]
+}
+
+model Message {
+  id         String   @id @default(cuid())
+  orderId    String
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  senderRole String   // "CLIENT" or "SELLER"
+  senderName String
+  content    String
+  createdAt  DateTime @default(now())
+
+  @@index([orderId, createdAt])
 }
 
 model OrderItem {

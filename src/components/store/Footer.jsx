@@ -180,7 +180,7 @@ export default function Footer({
             </span>
             <span className="inline-flex items-center gap-1.5">
               <MessageSquare className="h-3.5 w-3.5 text-accent" strokeWidth={1.75} />
-              <span>{t.footer.directWhatsapp}</span>
+              <span>{t.footer.directSupport}</span>
             </span>
           </div>
         </div>

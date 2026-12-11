@@ -12,9 +12,11 @@ import {
   ArrowLeft,
   Loader2,
   Shield,
+  MessageSquare,
 } from 'lucide-react';
 import { ThemeProvider, useTheme } from '@/context/ThemeContext';
 import AdminLoginCard from './AdminLoginCard';
+import SellerOrdersManager from './SellerOrdersManager';
 import AnalyticsSection from './AnalyticsSection';
 import CatalogManager from './CatalogManager';
 import StaffRoleManager from './StaffRoleManager';
@@ -25,7 +27,8 @@ function AdminWorkspace() {
   const { theme, toggleTheme } = useTheme();
   const [user, setUser] = useState(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
-  const [activeTab, setActiveTab] = useState('analytics'); // 'analytics' | 'catalog' | 'staff'
+  const [activeTab, setActiveTab] = useState('orders'); // 'orders' | 'analytics' | 'catalog' | 'staff'
+  const [pendingOrdersCount, setPendingOrdersCount] = useState(0);
 
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -91,12 +94,40 @@ function AdminWorkspace() {
     }
   }, [user, loadCatalogAndSettings]);
 
+  // Keep pending badge synced every 5s even when viewing another admin tab
+  useEffect(() => {
+    if (!user || activeTab === 'orders') return;
+
+    let active = true;
+    const pollPending = async () => {
+      try {
+        const res = await fetch('/api/orders?status=PENDING', {
+          cache: 'no-store',
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (active && Array.isArray(data)) {
+          setPendingOrdersCount(data.length);
+        }
+      } catch {
+        // Non-blocking badge poll
+      }
+    };
+
+    pollPending();
+    const timer = window.setInterval(pollPending, 5000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [user, activeTab]);
+
   const handleLogout = async () => {
     try {
       await fetch('/api/auth/logout', { method: 'POST' });
     } finally {
       setUser(null);
-      setActiveTab('analytics');
+      setActiveTab('orders');
     }
   };
 
@@ -150,8 +181,34 @@ function AdminWorkspace() {
             {/* Section Tabs */}
             <nav
               aria-label="Admin sections"
-              className="hidden items-center gap-1 rounded-full border border-line-subtle bg-elevated/60 p-1 sm:flex"
+              className="hidden items-center gap-1 rounded-full border border-line-subtle bg-elevated/60 p-1 md:flex"
             >
+              <button
+                type="button"
+                onClick={() => setActiveTab('orders')}
+                className={cn(
+                  'focus-ring inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all duration-200',
+                  activeTab === 'orders'
+                    ? 'bg-accent text-accent-fg shadow-sm'
+                    : 'text-ink-secondary hover:text-ink-primary'
+                )}
+              >
+                <MessageSquare className="h-3.5 w-3.5" strokeWidth={1.8} />
+                <span>Orders &amp; Chat</span>
+                {pendingOrdersCount > 0 && (
+                  <span
+                    className={cn(
+                      'num-tabular inline-flex h-4 min-w-[1.1rem] items-center justify-center rounded-full px-1 text-[10px] font-semibold',
+                      activeTab === 'orders'
+                        ? 'bg-navy text-[#F8F7F4]'
+                        : 'bg-accent text-accent-fg'
+                    )}
+                  >
+                    {pendingOrdersCount}
+                  </span>
+                )}
+              </button>
+
               <button
                 type="button"
                 onClick={() => setActiveTab('analytics')}
@@ -177,7 +234,7 @@ function AdminWorkspace() {
                 )}
               >
                 <Package className="h-3.5 w-3.5" strokeWidth={1.8} />
-                <span>Catalog Management</span>
+                <span>Catalog</span>
               </button>
 
               {canManageStaff && (
@@ -192,7 +249,7 @@ function AdminWorkspace() {
                   )}
                 >
                   <Users className="h-3.5 w-3.5" strokeWidth={1.8} />
-                  <span>Employees &amp; Roles</span>
+                  <span>Employees</span>
                 </button>
               )}
             </nav>
@@ -204,7 +261,7 @@ function AdminWorkspace() {
               className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border border-line-subtle bg-elevated/60 px-3 text-xs font-medium text-ink-secondary transition-colors duration-200 hover:border-line-strong hover:text-ink-primary"
             >
               <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.8} />
-              <span className="hidden md:inline">Storefront</span>
+              <span className="hidden lg:inline">Storefront</span>
             </Link>
 
             <button
@@ -232,7 +289,24 @@ function AdminWorkspace() {
         </div>
 
         {/* Mobile Tab Switcher */}
-        <div className="flex items-center gap-2 border-t border-line-subtle px-4 py-2 sm:hidden">
+        <div className="flex items-center gap-1.5 border-t border-line-subtle px-4 py-2 md:hidden">
+          <button
+            type="button"
+            onClick={() => setActiveTab('orders')}
+            className={cn(
+              'focus-ring inline-flex flex-1 items-center justify-center gap-1 rounded-xl py-1.5 text-xs font-medium',
+              activeTab === 'orders'
+                ? 'bg-accent text-accent-fg'
+                : 'bg-elevated text-ink-secondary'
+            )}
+          >
+            <span>Orders</span>
+            {pendingOrdersCount > 0 && (
+              <span className="num-tabular rounded-full bg-navy px-1.5 text-[10px] text-[#F8F7F4]">
+                {pendingOrdersCount}
+              </span>
+            )}
+          </button>
           <button
             type="button"
             onClick={() => setActiveTab('analytics')}
@@ -279,18 +353,22 @@ function AdminWorkspace() {
         <div className="mb-7 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
           <div>
             <h1 className="text-xl font-semibold tracking-tight text-ink-primary sm:text-2xl">
-              {activeTab === 'analytics'
-                ? 'Users & Visitors Analytics'
-                : activeTab === 'staff' && canManageStaff
-                  ? 'Employees & Role Assignment'
-                  : 'Catalog Management'}
+              {activeTab === 'orders'
+                ? 'Live Orders & Seller Chat'
+                : activeTab === 'analytics'
+                  ? 'Users & Visitors Analytics'
+                  : activeTab === 'staff' && canManageStaff
+                    ? 'Employees & Role Assignment'
+                    : 'Catalog Management'}
             </h1>
             <p className="mt-1 text-xs text-ink-secondary">
-              {activeTab === 'analytics'
-                ? 'Live tracked storefront visitors, registered accounts, and client growth over time.'
-                : activeTab === 'staff' && canManageStaff
-                  ? 'Create employee accounts, assign roles and positions, and control catalog permissions.'
-                  : 'Update product prices, product photos, and catalog categories.'}
+              {activeTab === 'orders'
+                ? 'Accept incoming orders in real time, chat directly with clients, and mark orders completed.'
+                : activeTab === 'analytics'
+                  ? 'Live tracked storefront visitors, registered accounts, and client growth over time.'
+                  : activeTab === 'staff' && canManageStaff
+                    ? 'Create employee accounts, assign roles and positions, and control catalog permissions.'
+                    : 'Update product prices, product photos, and catalog categories.'}
             </p>
           </div>
 
@@ -300,7 +378,13 @@ function AdminWorkspace() {
           </div>
         </div>
 
-        {activeTab === 'analytics' ? (
+        {activeTab === 'orders' ? (
+          <SellerOrdersManager
+            currentUser={user}
+            currency={currency}
+            onPendingCountChange={setPendingOrdersCount}
+          />
+        ) : activeTab === 'analytics' ? (
           <AnalyticsSection />
         ) : activeTab === 'staff' && canManageStaff ? (
           <StaffRoleManager currentUser={user} />

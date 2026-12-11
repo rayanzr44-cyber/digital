@@ -14,7 +14,6 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import ProductArtwork from '@/components/ui/ProductArtwork';
-import VendorWhatsAppManager from './VendorWhatsAppManager';
 import {
   cn,
   formatPrice,
@@ -31,7 +30,6 @@ export default function CatalogManager({
 }) {
   const canManageProducts = hasPermission(user, PERMISSIONS.MANAGE_PRODUCTS);
   const canManageCategories = hasPermission(user, PERMISSIONS.MANAGE_CATEGORIES);
-  const canManageSettings = hasPermission(user, PERMISSIONS.MANAGE_SETTINGS);
 
   const [subTab, setSubTab] = useState('products'); // 'products' | 'categories'
   const [statusNotice, setStatusNotice] = useState('');
@@ -273,9 +271,6 @@ export default function CatalogManager({
 
   return (
     <div className="space-y-6">
-      {/* Vendor WhatsApp Order Destination (multi-number) */}
-      {canManageSettings && <VendorWhatsAppManager canManage={canManageSettings} />}
-
       {/* Alerts */}
       {errorMsg && (
         <div

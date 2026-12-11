@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { PERMISSIONS } from '@/lib/permissions';
-import { requireApiPermission } from '@/lib/apiAuth';
+import { PERMISSIONS, hasPermission } from '@/lib/permissions';
+import { requireApiAuth, requireApiPermission } from '@/lib/apiAuth';
 
-const VALID_STATUSES = ['PENDING', 'COMPLETED', 'CANCELLED'];
+const VALID_STATUSES = ['PENDING', 'ACCEPTED', 'COMPLETED', 'CANCELLED'];
 
 export async function GET(request, { params }) {
   try {
@@ -32,6 +32,17 @@ export async function GET(request, { params }) {
             product: true,
           },
         },
+        assignedTo: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            role: true,
+          },
+        },
+        messages: {
+          orderBy: { createdAt: 'asc' },
+        },
       },
     });
 
@@ -54,10 +65,7 @@ export async function GET(request, { params }) {
 
 export async function PUT(request, { params }) {
   try {
-    const { errorResponse } = await requireApiPermission(
-      PERMISSIONS.MANAGE_ORDERS,
-      request
-    );
+    const { session, errorResponse } = await requireApiAuth(request);
     if (errorResponse) {
       return errorResponse;
     }
@@ -109,6 +117,13 @@ export async function PUT(request, { params }) {
       );
     }
 
+    const canManageOrders = hasPermission(session.user, PERMISSIONS.MANAGE_ORDERS);
+    const isAssignedSeller = existingOrder.assignedToId === session.user.id;
+
+    if (!canManageOrders && !(isAssignedSeller && status === 'COMPLETED')) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
     const updatedOrder = await prisma.$transaction(async (tx) => {
       if (status === 'CANCELLED' && existingOrder.status !== 'CANCELLED') {
         for (const item of existingOrder.items) {
@@ -148,6 +163,17 @@ export async function PUT(request, { params }) {
             include: {
               product: true,
             },
+          },
+          assignedTo: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              role: true,
+            },
+          },
+          messages: {
+            orderBy: { createdAt: 'asc' },
           },
         },
       });

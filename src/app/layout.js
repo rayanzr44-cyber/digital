@@ -3,7 +3,7 @@ import './globals.css';
 export const metadata = {
   title: 'Star Services — Digital Subscriptions & Gaming Store',
   description:
-    'Official-grade access to streaming, creative tools, AI plans, and PC/console games with instant PDF order tickets and direct WhatsApp support.',
+    'Official-grade access to streaming, creative tools, AI plans, and PC/console games with live in-app order chat and instant seller fulfillment.',
   icons: {
     icon: '/star-services-logo.webp',
     shortcut: '/star-services-logo.webp',
