@@ -67,8 +67,10 @@ export function UnifiedAuthCard({
         setIdentifier('');
         setPassword('');
         if (result?.accountType === 'STAFF') {
-          router.push('/admin');
+          window.location.assign('/admin');
+          return;
         } else if (standalone) {
+          router.refresh();
           router.push('/');
         }
       }

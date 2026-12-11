@@ -176,7 +176,7 @@ function AdminWorkspace({ initialUser = null }) {
     } finally {
       setUser(null);
       setSidebarOpen(false);
-      router.replace('/');
+      window.location.assign('/');
     }
   };
 

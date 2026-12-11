@@ -2,6 +2,7 @@ import CredentialsProvider from 'next-auth/providers/credentials';
 import bcrypt from 'bcryptjs';
 import prisma from './prisma';
 import { getRolePermissionsFromDb } from './rolePermissionsStore';
+import { getJwtSecret } from './authConstants';
 
 /**
  * Verifies email + password against the SQL User table.
@@ -105,5 +106,5 @@ export const authOptions = {
   session: {
     strategy: 'jwt',
   },
-  secret: process.env.NEXTAUTH_SECRET,
+  secret: getJwtSecret(),
 };

@@ -361,6 +361,7 @@ export default function Navbar({
               )}
               <Link
                 href="/admin"
+                prefetch={false}
                 aria-label={t.nav.adminTitle}
                 title={t.nav.adminTitle}
                 className="focus-ring hidden h-10 items-center gap-1.5 rounded-xl border border-accent-border bg-accent px-3.5 text-xs font-semibold text-accent-fg shadow-sm transition-all duration-200 hover:bg-accent-hover md:flex"
@@ -564,6 +565,7 @@ export default function Navbar({
               <div className="grid grid-cols-2 gap-2">
                 <Link
                   href="/admin"
+                  prefetch={false}
                   onClick={() => setMobileMenuOpen(false)}
                   className="focus-ring flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-accent px-3 text-xs font-semibold text-accent-fg shadow-sm"
                 >

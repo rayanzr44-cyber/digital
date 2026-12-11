@@ -1,15 +1,12 @@
 import crypto from 'crypto';
+import {
+  AUTH_COOKIE_NAME,
+  getJwtSecret,
+  STAFF_ROLES,
+} from './authConstants';
 
-export const SESSION_COOKIE_NAME = 'session_token';
+export const SESSION_COOKIE_NAME = AUTH_COOKIE_NAME;
 const DEFAULT_EXPIRES_IN_SECONDS = 7 * 24 * 60 * 60; // 7 days
-
-function getJwtSecret() {
-  const secret = process.env.NEXTAUTH_SECRET;
-  if (!secret) {
-    throw new Error('NEXTAUTH_SECRET environment variable is required');
-  }
-  return secret;
-}
 
 function base64UrlEncode(input) {
   const buffer = Buffer.isBuffer(input)
@@ -108,11 +105,11 @@ export function signUnifiedSessionToken(
   const nowSeconds = Math.floor(Date.now() / 1000);
   const exp = nowSeconds + expiresInSeconds;
 
-  const resolvedType = accountType === 'STAFF' ? 'STAFF' : 'CLIENT';
-  const resolvedRole = resolvedType === 'STAFF' ? role : 'CLIENT';
+  const isStaff = accountType === 'STAFF' || STAFF_ROLES.includes(role);
+  const resolvedType = isStaff ? 'STAFF' : 'CLIENT';
+  const resolvedRole = isStaff ? role : 'CLIENT';
   const resolvedMsgAccess =
-    resolvedType === 'STAFF' &&
-    (resolvedRole === 'OWNER' || Boolean(canHandleMessages));
+    isStaff && (resolvedRole === 'OWNER' || Boolean(canHandleMessages));
 
   const header = { alg: 'HS256', typ: 'JWT' };
   const payload = {
@@ -158,11 +155,17 @@ export function signApiToken(
 }
 
 /**
- * Verifies an Admin / Staff JWT (strictly requires accountType === 'STAFF').
+ * Verifies an Admin / Staff JWT (accepts accountType === 'STAFF' or a valid STAFF_ROLES role).
  */
 export function verifyApiToken(token) {
   const payload = verifySessionToken(token);
-  if (!payload || payload.accountType !== 'STAFF') {
+  if (!payload) {
+    return null;
+  }
+  if (
+    payload.accountType === 'CLIENT' ||
+    (!STAFF_ROLES.includes(payload.role) && payload.accountType !== 'STAFF')
+  ) {
     return null;
   }
   return payload;

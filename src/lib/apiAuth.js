@@ -10,8 +10,11 @@ import {
   verifyApiToken,
   verifySessionToken,
 } from './jwt';
+import { STAFF_ROLES } from './authConstants';
 
-export function extractRawSessionToken(request) {
+export function collectCandidateTokens(request) {
+  const candidates = [];
+
   let authHeader = request?.headers?.get?.('authorization') || null;
   if (!authHeader) {
     try {
@@ -24,27 +27,41 @@ export function extractRawSessionToken(request) {
   if (typeof authHeader === 'string' && /^Bearer\s+/i.test(authHeader)) {
     const bearer = authHeader.replace(/^Bearer\s+/i, '').trim();
     if (bearer) {
-      return bearer;
+      candidates.push(bearer);
     }
   }
 
   const cookieNames = [SESSION_COOKIE_NAME, 'api_token', 'client_token'];
   for (const name of cookieNames) {
     const fromReq = request?.cookies?.get?.(name)?.value;
-    if (fromReq) return fromReq;
+    if (fromReq && !candidates.includes(fromReq)) {
+      candidates.push(fromReq);
+    }
   }
 
   try {
     const cookieStore = cookies();
     for (const name of cookieNames) {
       const val = cookieStore.get(name)?.value;
-      if (val) return val;
+      if (val && !candidates.includes(val)) {
+        candidates.push(val);
+      }
     }
   } catch {
     // Ignore outside request context
   }
 
-  return null;
+  return candidates;
+}
+
+export function extractRawSessionToken(request) {
+  const candidates = collectCandidateTokens(request);
+  for (const token of candidates) {
+    if (verifySessionToken(token)) {
+      return token;
+    }
+  }
+  return candidates[0] || null;
 }
 
 /**
@@ -63,10 +80,13 @@ function hasNonStaffSession(request) {
  * Always loads live role, canHandleMessages, and RBAC permissions from PostgreSQL.
  */
 export async function getAuthenticatedSession(request = null) {
-  const token = extractRawSessionToken(request);
-  if (token) {
+  const candidates = collectCandidateTokens(request);
+  for (const token of candidates) {
     const payload = verifyApiToken(token);
-    if (payload?.sub && payload.accountType === 'STAFF') {
+    if (
+      payload?.sub &&
+      (payload.accountType === 'STAFF' || STAFF_ROLES.includes(payload.role))
+    ) {
       const dbUser = await prisma.user.findUnique({
         where: { id: payload.sub },
         select: {
@@ -77,7 +97,7 @@ export async function getAuthenticatedSession(request = null) {
           canHandleMessages: true,
         },
       });
-      if (dbUser) {
+      if (dbUser && STAFF_ROLES.includes(dbUser.role)) {
         const permissions = await getRolePermissionsFromDb(dbUser.role);
         const canHandleMessages =
           dbUser.role === 'OWNER' || Boolean(dbUser.canHandleMessages);

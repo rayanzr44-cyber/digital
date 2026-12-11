@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { AUTH_COOKIE_NAME } from '@/lib/authConstants';
 
 function resolveAllowedOrigin(request) {
   const configured = (process.env.CORS_ORIGIN || '*').trim();
@@ -37,100 +38,68 @@ function applyCorsHeaders(response, allowedOrigin) {
   return response;
 }
 
-function base64UrlToUint8Array(base64Url) {
-  const normalized = String(base64Url).replace(/-/g, '+').replace(/_/g, '/');
-  const padLength = (4 - (normalized.length % 4)) % 4;
-  const padded = normalized + '='.repeat(padLength);
-  const binary = atob(padded);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) {
-    bytes[i] = binary.charCodeAt(i);
+function extractClientIp(request) {
+  const xff = request.headers.get('x-forwarded-for');
+  if (xff) {
+    const first = xff.split(',')[0]?.trim();
+    if (first) return first;
   }
-  return bytes;
+  const realIp = request.headers.get('x-real-ip')?.trim();
+  if (realIp) return realIp;
+  return request.ip || '';
 }
 
-async function verifyEdgeSessionJwt(token) {
-  if (!token || typeof token !== 'string') return null;
-  const secret = process.env.NEXTAUTH_SECRET;
-  if (!secret) return null;
+function isIpAllowedForAdmin(request) {
+  const rawAllowlist = (process.env.ADMIN_ALLOWED_IPS || '').trim();
+  if (!rawAllowlist) return true;
 
-  const parts = token.trim().split('.');
-  if (parts.length !== 3) return null;
+  const allowedIps = rawAllowlist
+    .split(',')
+    .map((ip) => ip.trim())
+    .filter(Boolean);
 
-  try {
-    const [encodedHeader, encodedPayload, encodedSig] = parts;
-    const headerJson = new TextDecoder().decode(
-      base64UrlToUint8Array(encodedHeader)
-    );
-    const header = JSON.parse(headerJson);
-    if (header?.alg !== 'HS256') return null;
+  if (allowedIps.length === 0) return true;
+  if (allowedIps.includes('*')) return true;
 
-    const encoder = new TextEncoder();
-    const cryptoKey = await crypto.subtle.importKey(
-      'raw',
-      encoder.encode(secret),
-      { name: 'HMAC', hash: 'SHA-256' },
-      false,
-      ['verify']
-    );
-
-    const sigBytes = base64UrlToUint8Array(encodedSig);
-    const isValid = await crypto.subtle.verify(
-      'HMAC',
-      cryptoKey,
-      sigBytes,
-      encoder.encode(`${encodedHeader}.${encodedPayload}`)
-    );
-    if (!isValid) return null;
-
-    const payloadJson = new TextDecoder().decode(
-      base64UrlToUint8Array(encodedPayload)
-    );
-    const payload = JSON.parse(payloadJson);
-    const nowSeconds = Math.floor(Date.now() / 1000);
-    if (typeof payload?.exp === 'number' && payload.exp <= nowSeconds) {
-      return null;
-    }
-    if (!payload?.sub) return null;
-
-    return payload;
-  } catch {
-    return null;
-  }
+  const clientIp = extractClientIp(request);
+  return Boolean(clientIp && allowedIps.includes(clientIp));
 }
 
-function extractEdgeToken(request) {
+function hasSessionCredential(request) {
   const authHeader = request.headers.get('authorization');
-  if (authHeader && /^Bearer\s+/i.test(authHeader)) {
-    const bearer = authHeader.replace(/^Bearer\s+/i, '').trim();
-    if (bearer) return bearer;
+  if (authHeader && /^Bearer\s+\S+/i.test(authHeader)) {
+    return true;
   }
-  return (
-    request.cookies.get('session_token')?.value ||
-    request.cookies.get('api_token')?.value ||
-    request.cookies.get('client_token')?.value ||
-    null
+
+  return Boolean(
+    request.cookies.get(AUTH_COOKIE_NAME)?.value ||
+      request.cookies.get('api_token')?.value ||
+      request.cookies.get('next-auth.session-token')?.value ||
+      request.cookies.get('__Secure-next-auth.session-token')?.value
   );
 }
 
-export async function middleware(request) {
+export function middleware(request) {
   const { pathname } = request.nextUrl;
 
-  // 1. Protect all /admin and /admin/* pages: hide completely (404 Not Found) unless accountType === "STAFF"
+  // 1. Lightweight Edge guard for /admin and /admin/*:
+  //    - Enforces optional ADMIN_ALLOWED_IPS allowlist
+  //    - Requires session cookie existence (returns 404 Not Found immediately if absent)
+  //    - Full cryptographic JWT + live PostgreSQL `accountType === "STAFF"` verification
+  //      runs in `src/app/admin/layout.jsx` (calling `notFound()` for CLIENT or invalid tokens).
   if (pathname === '/admin' || pathname.startsWith('/admin/')) {
-    const token = extractEdgeToken(request);
-    const payload = await verifyEdgeSessionJwt(token);
-
-    if (!payload || payload.accountType !== 'STAFF') {
+    if (!isIpAllowedForAdmin(request) || !hasSessionCredential(request)) {
       return NextResponse.rewrite(new URL('/_not-found', request.url), {
         status: 404,
       });
     }
 
-    return NextResponse.next();
+    const response = NextResponse.next();
+    response.headers.set('Cache-Control', 'no-store, max-age=0');
+    return response;
   }
 
-  // 2. API routes: CORS + Edge pre-guard for /api/admin/*, /api/users/*, and /api/roles/*
+  // 2. API routes: CORS + lightweight credential check for /api/admin/*, /api/users/*, /api/roles/*
   const allowedOrigin = resolveAllowedOrigin(request);
 
   if (request.method === 'OPTIONS') {
@@ -145,30 +114,12 @@ export async function middleware(request) {
     pathname === '/api/roles' ||
     pathname.startsWith('/api/roles/')
   ) {
-    const token = extractEdgeToken(request);
-    const payload = await verifyEdgeSessionJwt(token);
-
-    if (!payload || payload.accountType !== 'STAFF') {
+    if (!hasSessionCredential(request)) {
       const forbidden = NextResponse.json(
         { error: 'Forbidden' },
         { status: 403 }
       );
       return applyCorsHeaders(forbidden, allowedOrigin);
-    }
-
-    // Staff & Role management (/api/users/* and PUT /api/roles) is strictly OWNER-only
-    if (
-      pathname === '/api/users' ||
-      pathname.startsWith('/api/users/') ||
-      (pathname.startsWith('/api/roles') && request.method !== 'GET')
-    ) {
-      if (payload.role !== 'OWNER') {
-        const forbidden = NextResponse.json(
-          { error: 'Forbidden: Owner role required' },
-          { status: 403 }
-        );
-        return applyCorsHeaders(forbidden, allowedOrigin);
-      }
     }
   }
 
