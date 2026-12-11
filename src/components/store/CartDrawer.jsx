@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
 import { useLanguage } from '@/context/LanguageContext';
+import { useClientAuth } from '@/context/ClientAuthContext';
 import { getLocalizedField } from '@/lib/i18n';
 import ProductArtwork from '@/components/ui/ProductArtwork';
 import { cn, formatPrice } from '@/lib/utils';
@@ -36,6 +37,7 @@ export default function CartDrawer({
     clearCart,
   } = useCart();
   const { locale, isRtl, t } = useLanguage();
+  const { client } = useClientAuth();
 
   const [view, setView] = useState('cart'); // 'cart' | 'checkout'
   const [customerName, setCustomerName] = useState('');
@@ -62,6 +64,12 @@ export default function CartDrawer({
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [isOpen, closeCart]);
+
+  useEffect(() => {
+    if (client?.username && !customerName) {
+      setCustomerName(client.username);
+    }
+  }, [client?.username, customerName]);
 
   useEffect(() => {
     if (view === 'checkout' && items.length === 0) {

@@ -13,7 +13,10 @@ function getJwtSecret() {
 function base64UrlEncode(input) {
   const buffer = Buffer.isBuffer(input)
     ? input
-    : Buffer.from(typeof input === 'string' ? input : JSON.stringify(input), 'utf8');
+    : Buffer.from(
+        typeof input === 'string' ? input : JSON.stringify(input),
+        'utf8'
+      );
   return buffer
     .toString('base64')
     .replace(/=/g, '')
@@ -34,40 +37,7 @@ function signSegment(signingInput, secret) {
   );
 }
 
-/**
- * Signs an HS256 JWT for headless API authentication.
- */
-export function signApiToken(
-  user,
-  expiresInSeconds = DEFAULT_EXPIRES_IN_SECONDS
-) {
-  const secret = getJwtSecret();
-  const nowSeconds = Math.floor(Date.now() / 1000);
-  const exp = nowSeconds + expiresInSeconds;
-
-  const header = { alg: 'HS256', typ: 'JWT' };
-  const payload = {
-    sub: user.id,
-    email: user.email,
-    role: user.role,
-    iat: nowSeconds,
-    exp,
-  };
-
-  const signingInput = `${base64UrlEncode(header)}.${base64UrlEncode(payload)}`;
-  const signature = signSegment(signingInput, secret);
-
-  return {
-    token: `${signingInput}.${signature}`,
-    expiresIn: expiresInSeconds,
-    expiresAt: new Date(exp * 1000).toISOString(),
-  };
-}
-
-/**
- * Verifies an HS256 JWT and returns its decoded payload, or null if invalid/expired.
- */
-export function verifyApiToken(token) {
+function verifyRawJwt(token) {
   if (!token || typeof token !== 'string') {
     return null;
   }
@@ -114,4 +84,87 @@ export function verifyApiToken(token) {
   } catch {
     return null;
   }
+}
+
+/**
+ * Signs an HS256 JWT for Admin / Staff authentication.
+ */
+export function signApiToken(
+  user,
+  expiresInSeconds = DEFAULT_EXPIRES_IN_SECONDS
+) {
+  const secret = getJwtSecret();
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const exp = nowSeconds + expiresInSeconds;
+
+  const header = { alg: 'HS256', typ: 'JWT' };
+  const payload = {
+    sub: user.id,
+    email: user.email,
+    role: user.role,
+    accountType: 'STAFF',
+    iat: nowSeconds,
+    exp,
+  };
+
+  const signingInput = `${base64UrlEncode(header)}.${base64UrlEncode(payload)}`;
+  const signature = signSegment(signingInput, secret);
+
+  return {
+    token: `${signingInput}.${signature}`,
+    expiresIn: expiresInSeconds,
+    expiresAt: new Date(exp * 1000).toISOString(),
+  };
+}
+
+/**
+ * Verifies an Admin / Staff JWT (strictly rejects CLIENT tokens).
+ */
+export function verifyApiToken(token) {
+  const payload = verifyRawJwt(token);
+  if (!payload || payload.accountType === 'CLIENT') {
+    return null;
+  }
+  return payload;
+}
+
+/**
+ * Signs an HS256 JWT for Storefront Client accounts.
+ */
+export function signClientToken(
+  client,
+  expiresInSeconds = DEFAULT_EXPIRES_IN_SECONDS
+) {
+  const secret = getJwtSecret();
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const exp = nowSeconds + expiresInSeconds;
+
+  const header = { alg: 'HS256', typ: 'JWT' };
+  const payload = {
+    sub: client.id,
+    username: client.username,
+    accountType: 'CLIENT',
+    iat: nowSeconds,
+    exp,
+  };
+
+  const signingInput = `${base64UrlEncode(header)}.${base64UrlEncode(payload)}`;
+  const signature = signSegment(signingInput, secret);
+
+  return {
+    token: `${signingInput}.${signature}`,
+    expiresIn: expiresInSeconds,
+    expiresAt: new Date(exp * 1000).toISOString(),
+  };
+}
+
+/**
+ * Verifies a Storefront Client JWT (strictly requires accountType === 'CLIENT').
+ */
+export function verifyClientToken(token) {
+  const payload = verifyRawJwt(token);
+  if (!payload || payload.accountType !== 'CLIENT') {
+    return null;
+  }
+  return payload;
 }

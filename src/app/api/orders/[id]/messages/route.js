@@ -5,6 +5,97 @@ import {
   getAuthenticatedSession,
 } from '@/lib/apiAuth';
 
+const MAX_ATTACHMENT_BYTES = 3 * 1024 * 1024; // 3MB strict limit
+
+const ALLOWED_MIME_TYPES = {
+  'image/png': 'image',
+  'image/jpeg': 'image',
+  'image/webp': 'image',
+  'application/pdf': 'pdf',
+};
+
+function verifyMagicBytes(buffer, mime) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 12) return false;
+
+  if (mime === 'image/png') {
+    return (
+      buffer[0] === 0x89 &&
+      buffer[1] === 0x50 &&
+      buffer[2] === 0x4e &&
+      buffer[3] === 0x47
+    );
+  }
+  if (mime === 'image/jpeg') {
+    return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  }
+  if (mime === 'image/webp') {
+    return (
+      buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+      buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+    );
+  }
+  if (mime === 'application/pdf') {
+    return buffer.subarray(0, 5).toString('ascii') === '%PDF-';
+  }
+  return false;
+}
+
+function validateBase64Attachment(rawData, rawName) {
+  if (!rawData) {
+    return { valid: true, attachmentData: null, attachmentName: null, attachmentType: null };
+  }
+
+  if (typeof rawData !== 'string') {
+    return { valid: false, error: 'Invalid attachment payload' };
+  }
+
+  const match = /^data:(image\/png|image\/jpeg|image\/webp|application\/pdf);base64,([A-Za-z0-9+/=\s]+)$/.exec(
+    rawData.trim()
+  );
+  if (!match) {
+    return {
+      valid: false,
+      error: 'Unsupported file type. Allowed: PNG, JPEG, WEBP, and PDF only.',
+    };
+  }
+
+  const mime = match[1];
+  const base64Body = match[2].replace(/\s+/g, '');
+  const buffer = Buffer.from(base64Body, 'base64');
+
+  if (buffer.length === 0) {
+    return { valid: false, error: 'Uploaded file is empty' };
+  }
+
+  if (buffer.length > MAX_ATTACHMENT_BYTES) {
+    return {
+      valid: false,
+      error: 'Attachment exceeds the 3MB maximum file size limit',
+    };
+  }
+
+  if (!verifyMagicBytes(buffer, mime)) {
+    return {
+      valid: false,
+      error: 'File signature does not match the declared MIME type',
+    };
+  }
+
+  const attachmentType = ALLOWED_MIME_TYPES[mime];
+  const fallbackExt = mime === 'application/pdf' ? 'pdf' : mime.split('/')[1];
+  const cleanName =
+    typeof rawName === 'string' && rawName.trim()
+      ? rawName.trim().replace(/[^\w.\- ()\u0600-\u06FF\u00C0-\u017F]/g, '_').slice(0, 120)
+      : `attachment.${fallbackExt}`;
+
+  return {
+    valid: true,
+    attachmentData: `data:${mime};base64,${base64Body}`,
+    attachmentName: cleanName,
+    attachmentType,
+  };
+}
+
 export async function GET(request, { params }) {
   try {
     const id = params?.id;
@@ -15,8 +106,48 @@ export async function GET(request, { params }) {
       );
     }
 
-    const [session, order, settings] = await Promise.all([
-      getAuthenticatedSession(request),
+    const { searchParams } = new URL(request.url);
+    const viewer = (searchParams.get('viewer') || '').trim().toLowerCase();
+
+    const session = await getAuthenticatedSession(request);
+    const isSeller = Boolean(session?.user);
+
+    if (viewer === 'seller' && (!isSeller || !canUserHandleMessages(session.user))) {
+      return NextResponse.json(
+        { error: 'Forbidden: You do not have permission to view order messages' },
+        { status: 403 }
+      );
+    }
+
+    if (isSeller && viewer !== 'client' && !canUserHandleMessages(session.user)) {
+      return NextResponse.json(
+        { error: 'Forbidden: You do not have permission to view order messages' },
+        { status: 403 }
+      );
+    }
+
+    // Automatically mark messages from the other party as read when the chat is opened
+    if (viewer === 'seller' && isSeller && canUserHandleMessages(session.user)) {
+      await prisma.message.updateMany({
+        where: {
+          orderId: id,
+          senderRole: 'CLIENT',
+          isRead: false,
+        },
+        data: { isRead: true },
+      });
+    } else if (viewer === 'client') {
+      await prisma.message.updateMany({
+        where: {
+          orderId: id,
+          senderRole: 'SELLER',
+          isRead: false,
+        },
+        data: { isRead: true },
+      });
+    }
+
+    const [order, settings] = await Promise.all([
       prisma.order.findUnique({
         where: { id },
         include: {
@@ -62,25 +193,18 @@ export async function GET(request, { params }) {
     const storeName = settingsMap.store_name || 'Star Services';
     const currency = settingsMap.currency || 'DZD';
 
-    const isSeller = Boolean(session?.user);
-    if (isSeller && !canUserHandleMessages(session.user)) {
-      return NextResponse.json(
-        { error: 'Forbidden: You do not have permission to view order messages' },
-        { status: 403 }
-      );
-    }
-
     const safeOrder = {
       id: order.id,
       status: order.status,
       customerName: order.customerName,
-      ...(isSeller
+      ...(isSeller && canUserHandleMessages(session.user)
         ? {
             customerPhone: order.customerPhone,
             customerEmail: order.customerEmail,
           }
         : {}),
       totalAmount: order.totalAmount,
+      clientId: order.clientId,
       assignedToId: order.assignedToId,
       assignedTo: order.assignedTo,
       createdAt: order.createdAt,
@@ -131,12 +255,25 @@ export async function POST(request, { params }) {
     }
 
     const rawContent = typeof body?.content === 'string' ? body.content.trim() : '';
-    if (!rawContent) {
+    const attachmentCheck = validateBase64Attachment(
+      body?.attachmentData,
+      body?.attachmentName
+    );
+
+    if (!attachmentCheck.valid) {
       return NextResponse.json(
-        { error: 'Message content cannot be empty' },
+        { error: attachmentCheck.error },
         { status: 400 }
       );
     }
+
+    if (!rawContent && !attachmentCheck.attachmentData) {
+      return NextResponse.json(
+        { error: 'Message content or attachment is required' },
+        { status: 400 }
+      );
+    }
+
     if (rawContent.length > 2000) {
       return NextResponse.json(
         { error: 'Message is too long (maximum 2000 characters)' },
@@ -217,6 +354,10 @@ export async function POST(request, { params }) {
         senderRole,
         senderName,
         content: rawContent,
+        attachmentData: attachmentCheck.attachmentData,
+        attachmentName: attachmentCheck.attachmentName,
+        attachmentType: attachmentCheck.attachmentType,
+        isRead: false,
       },
     });
 

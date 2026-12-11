@@ -15,13 +15,16 @@ import {
   MessageSquare,
   Menu,
   X,
+  UserCheck,
 } from 'lucide-react';
 import { ThemeProvider, useTheme } from '@/context/ThemeContext';
 import AdminLoginCard from './AdminLoginCard';
 import SellerOrdersManager from './SellerOrdersManager';
+import ClientsAnalyticsManager from './ClientsAnalyticsManager';
 import AnalyticsSection from './AnalyticsSection';
 import CatalogManager from './CatalogManager';
 import StaffRoleManager from './StaffRoleManager';
+import NotificationBell from '@/components/ui/NotificationBell';
 import { PERMISSIONS, ROLE_LABELS, hasPermission } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 
@@ -29,9 +32,10 @@ function AdminWorkspace() {
   const { theme, toggleTheme } = useTheme();
   const [user, setUser] = useState(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
-  const [activeTab, setActiveTab] = useState('orders'); // 'orders' | 'analytics' | 'catalog' | 'staff'
+  const [activeTab, setActiveTab] = useState('orders'); // 'orders' | 'clients' | 'analytics' | 'catalog' | 'staff'
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [pendingOrdersCount, setPendingOrdersCount] = useState(0);
+  const [jumpOrderId, setJumpOrderId] = useState(null);
 
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -192,6 +196,7 @@ function AdminWorkspace() {
           },
         ]
       : []),
+    { id: 'clients', label: 'Clients', Icon: UserCheck, badge: null },
     { id: 'analytics', label: 'Analytics', Icon: BarChart3, badge: null },
     { id: 'catalog', label: 'Catalog Management', Icon: Package, badge: null },
     ...(canManageStaff
@@ -356,16 +361,29 @@ function AdminWorkspace() {
                 <span className="block truncate text-sm font-semibold tracking-tight text-ink-primary sm:text-base">
                   {resolvedTab === 'orders'
                     ? 'Messages & Order Chat'
-                    : resolvedTab === 'analytics'
-                      ? 'Users & Visitors Analytics'
-                      : resolvedTab === 'staff' && canManageStaff
-                        ? 'Employees & Role Assignment'
-                        : 'Catalog Management'}
+                    : resolvedTab === 'clients'
+                      ? 'Registered Clients & Purchase History'
+                      : resolvedTab === 'analytics'
+                        ? 'Users & Visitors Analytics'
+                        : resolvedTab === 'staff' && canManageStaff
+                          ? 'Employees & Role Assignment'
+                          : 'Catalog Management'}
                 </span>
               </div>
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
+              {canAccessMessages && (
+                <NotificationBell
+                  scope="seller"
+                  enabled={canAccessMessages}
+                  onSelectOrder={(orderId) => {
+                    setJumpOrderId(orderId);
+                    setActiveTab('orders');
+                  }}
+                />
+              )}
+
               {canAccessMessages &&
                 pendingOrdersCount > 0 &&
                 resolvedTab !== 'orders' && (
@@ -402,20 +420,24 @@ function AdminWorkspace() {
               <h1 className="text-2xl font-semibold tracking-tight text-ink-primary sm:text-3xl">
                 {resolvedTab === 'orders'
                   ? 'Messages & Order Chat'
-                  : resolvedTab === 'analytics'
-                    ? 'Users & Visitors Analytics'
-                    : resolvedTab === 'staff' && canManageStaff
-                      ? 'Employees & Role Assignment'
-                      : 'Catalog Management'}
+                  : resolvedTab === 'clients'
+                    ? 'Registered Clients & Spending'
+                    : resolvedTab === 'analytics'
+                      ? 'Users & Visitors Analytics'
+                      : resolvedTab === 'staff' && canManageStaff
+                        ? 'Employees & Role Assignment'
+                        : 'Catalog Management'}
               </h1>
               <p className="mt-1 text-xs text-ink-secondary sm:text-sm">
                 {resolvedTab === 'orders'
                   ? 'Accept incoming orders in real time, chat directly with clients, and mark orders completed.'
-                  : resolvedTab === 'analytics'
-                    ? 'Live tracked storefront visitors, registered accounts, and client growth over time.'
-                    : resolvedTab === 'staff' && canManageStaff
-                      ? 'Create employee accounts, assign roles, and control Messages Access permissions.'
-                      : 'Manage product pricing, live discounts, photos, and catalog categories.'}
+                  : resolvedTab === 'clients'
+                    ? 'Inspect registered client usernames, total visits, order counts, and lifetime DZD spend.'
+                    : resolvedTab === 'analytics'
+                      ? 'Live tracked storefront visitors, registered accounts, and client growth over time.'
+                      : resolvedTab === 'staff' && canManageStaff
+                        ? 'Create employee accounts, assign roles, and control Messages Access permissions.'
+                        : 'Manage product pricing, live discounts, photos, and catalog categories.'}
               </p>
             </div>
           </div>
@@ -425,6 +447,17 @@ function AdminWorkspace() {
               currentUser={user}
               currency={currency}
               onPendingCountChange={setPendingOrdersCount}
+              externalSelectedOrderId={jumpOrderId}
+              onClearExternalOrder={() => setJumpOrderId(null)}
+            />
+          ) : resolvedTab === 'clients' ? (
+            <ClientsAnalyticsManager
+              currency={currency}
+              canAccessMessages={canAccessMessages}
+              onOpenOrderChat={(orderId) => {
+                setJumpOrderId(orderId);
+                setActiveTab('orders');
+              }}
             />
           ) : resolvedTab === 'analytics' ? (
             <AnalyticsSection />

@@ -19,6 +19,16 @@ model User {
   updatedAt         DateTime @updatedAt
 }
 
+model Client {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  passwordHash String
+  visitCount   Int      @default(1)
+  lastVisitAt  DateTime @default(now())
+  createdAt    DateTime @default(now())
+  orders       Order[]
+}
+
 model RolePermission {
   id          String   @id @default(cuid())
   role        String   @unique
@@ -70,24 +80,33 @@ model Order {
   paymentMethod String      @default("IN_APP_CHAT")
   status        String      @default("PENDING") // PENDING, ACCEPTED, COMPLETED, CANCELLED
   totalAmount   Float
+  clientId      String?
+  client        Client?     @relation(fields: [clientId], references: [id], onDelete: SetNull)
   assignedToId  String?
   assignedTo    User?       @relation("AssignedOrders", fields: [assignedToId], references: [id], onDelete: SetNull)
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
   items         OrderItem[]
   messages      Message[]
+
+  @@index([clientId])
 }
 
 model Message {
-  id         String   @id @default(cuid())
-  orderId    String
-  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  senderRole String   // "CLIENT" or "SELLER"
-  senderName String
-  content    String
-  createdAt  DateTime @default(now())
+  id             String   @id @default(cuid())
+  orderId        String
+  order          Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  senderRole     String   // "CLIENT" or "SELLER"
+  senderName     String
+  content        String   @default("")
+  attachmentData String?
+  attachmentName String?
+  attachmentType String?  // "image" or "pdf"
+  isRead         Boolean  @default(false)
+  createdAt      DateTime @default(now())
 
   @@index([orderId, createdAt])
+  @@index([orderId, senderRole, isRead])
 }
 
 model OrderItem {

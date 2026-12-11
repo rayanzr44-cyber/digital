@@ -14,10 +14,14 @@ import {
   Globe,
   ChevronDown,
   Check,
+  User,
+  LogIn,
 } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { useCart } from '@/context/CartContext';
+import { useClientAuth } from '@/context/ClientAuthContext';
+import NotificationBell from '@/components/ui/NotificationBell';
 import { getLocalizedField, LOCALE_OPTIONS } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
@@ -32,6 +36,7 @@ export default function Navbar({
   const { theme, toggleTheme } = useTheme();
   const { locale, setLocale, t } = useLanguage();
   const { totalItems, hydrated, openCart } = useCart();
+  const { client, openAuthModal } = useClientAuth();
 
   const [searchExpanded, setSearchExpanded] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -333,6 +338,34 @@ export default function Navbar({
             )}
           </div>
 
+          {/* Client Account / Sign In + Notification Bell */}
+          {client ? (
+            <>
+              <NotificationBell
+                scope="client"
+                enabled={Boolean(client)}
+                labels={t.nav}
+              />
+              <Link
+                href="/account"
+                title={t.nav.myAccount}
+                className="focus-ring hidden h-10 items-center gap-1.5 rounded-xl border border-accent-border bg-accent-soft px-3 text-xs font-semibold text-accent transition-all duration-200 hover:bg-accent hover:text-accent-fg md:flex"
+              >
+                <User className="h-3.5 w-3.5 shrink-0" strokeWidth={1.9} />
+                <span className="max-w-[96px] truncate">@{client.username}</span>
+              </Link>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => openAuthModal('login')}
+              className="focus-ring hidden h-10 items-center gap-1.5 rounded-xl border border-line-subtle bg-elevated/60 px-3 text-xs font-medium text-ink-secondary transition-all duration-200 hover:border-accent-border hover:text-ink-primary md:flex"
+            >
+              <LogIn className="h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={1.85} />
+              <span>{t.nav.signIn}</span>
+            </button>
+          )}
+
           {/* Admin Panel Link (Desktop & Tablet) */}
           <Link
             href="/admin"
@@ -495,6 +528,48 @@ export default function Navbar({
                 );
               })}
             </div>
+          </div>
+
+          {/* Client Account Row (Mobile & Tablet Drawer) */}
+          <div className="border-t border-line-subtle pt-3 md:hidden">
+            {client ? (
+              <Link
+                href="/account"
+                onClick={() => setMobileMenuOpen(false)}
+                className="focus-ring flex min-h-[44px] w-full items-center justify-between rounded-xl border border-accent-border bg-accent-soft px-3.5 text-xs font-semibold text-accent"
+              >
+                <span className="flex items-center gap-2">
+                  <User className="h-4 w-4" strokeWidth={1.9} />
+                  <span>@{client.username}</span>
+                </span>
+                <span>{t.nav.myAccount}</span>
+              </Link>
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    openAuthModal('login');
+                  }}
+                  className="focus-ring flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-accent px-3 text-xs font-semibold text-accent-fg shadow-sm"
+                >
+                  <LogIn className="h-4 w-4" strokeWidth={1.85} />
+                  <span>{t.nav.signIn}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    openAuthModal('register');
+                  }}
+                  className="focus-ring flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-line-strong bg-elevated px-3 text-xs font-semibold text-ink-primary"
+                >
+                  <User className="h-4 w-4 text-accent" strokeWidth={1.85} />
+                  <span>{t.nav.register}</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Quick Actions: Theme Toggle + Admin Link */}

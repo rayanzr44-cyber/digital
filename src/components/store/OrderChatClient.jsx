@@ -18,9 +18,21 @@ import {
   UserCheck,
   XCircle,
   AlertCircle,
+  Paperclip,
+  FileText,
+  Image as ImageIcon,
+  X,
+  User,
 } from 'lucide-react';
 import { ThemeProvider, useTheme } from '@/context/ThemeContext';
 import { LanguageProvider, useLanguage } from '@/context/LanguageContext';
+import {
+  ClientAuthProvider,
+  useClientAuth,
+} from '@/context/ClientAuthContext';
+import NotificationBell from '@/components/ui/NotificationBell';
+import ChatAttachmentView from '@/components/ui/ChatAttachmentView';
+import { prepareChatAttachment } from '@/lib/chatAttachments';
 import { getLocalizedField, LOCALE_OPTIONS } from '@/lib/i18n';
 import { cn, formatPrice } from '@/lib/utils';
 
@@ -74,6 +86,7 @@ function OrderStatusBadge({ status, t }) {
 function OrderChatWorkspace({ orderId }) {
   const { theme, toggleTheme } = useTheme();
   const { locale, setLocale, isRtl, t } = useLanguage();
+  const { client } = useClientAuth();
 
   const [order, setOrder] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -83,18 +96,22 @@ function OrderChatWorkspace({ orderId }) {
   const [notFound, setNotFound] = useState(false);
 
   const [draft, setDraft] = useState('');
+  const [attachment, setAttachment] = useState(null);
+  const [preparingFile, setPreparingFile] = useState(false);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState('');
 
   const messagesEndRef = useRef(null);
+  const fileInputRef = useRef(null);
   const prevMsgCountRef = useRef(0);
 
   const fetchOrderState = useCallback(
     async (isInitial = false) => {
       try {
-        const res = await fetch(`/api/orders/${orderId}/messages`, {
-          cache: 'no-store',
-        });
+        const res = await fetch(
+          `/api/orders/${orderId}/messages?viewer=client`,
+          { cache: 'no-store' }
+        );
         if (res.status === 404) {
           setNotFound(true);
           return;
@@ -141,10 +158,32 @@ function OrderChatWorkspace({ orderId }) {
     prevMsgCountRef.current = messages.length;
   }, [messages.length]);
 
+  const handleSelectFile = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    setSendError('');
+    setPreparingFile(true);
+    try {
+      const prepared = await prepareChatAttachment(file, {
+        invalidFileType: t.orderChat.invalidFileType,
+        fileTooLarge: t.orderChat.fileTooLarge,
+      });
+      setAttachment(prepared);
+    } catch (err) {
+      setSendError(err?.message || t.orderChat.invalidFileType);
+    } finally {
+      setPreparingFile(false);
+    }
+  };
+
   const handleSendMessage = async (event) => {
     event.preventDefault();
     const content = draft.trim();
-    if (!content || sending || order?.status !== 'ACCEPTED') return;
+    if ((!content && !attachment) || sending || order?.status !== 'ACCEPTED') {
+      return;
+    }
 
     setSending(true);
     setSendError('');
@@ -155,6 +194,13 @@ function OrderChatWorkspace({ orderId }) {
         body: JSON.stringify({
           content,
           senderRole: 'CLIENT',
+          ...(attachment
+            ? {
+                attachmentData: attachment.attachmentData,
+                attachmentName: attachment.attachmentName,
+                attachmentType: attachment.attachmentType,
+              }
+            : {}),
         }),
       });
       const payload = await res.json();
@@ -162,6 +208,7 @@ function OrderChatWorkspace({ orderId }) {
         throw new Error(payload?.error || t.orderChat.sendError);
       }
       setDraft('');
+      setAttachment(null);
       setMessages((prev) =>
         prev.some((m) => m.id === payload.id) ? prev : [...prev, payload]
       );
@@ -213,6 +260,24 @@ function OrderChatWorkspace({ orderId }) {
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {client && (
+              <>
+                <NotificationBell
+                  scope="client"
+                  enabled={Boolean(client)}
+                  labels={t.nav}
+                />
+                <Link
+                  href="/account"
+                  title={t.nav.myAccount}
+                  className="focus-ring hidden min-h-[38px] items-center gap-1.5 rounded-xl border border-accent-border bg-accent-soft px-3 text-xs font-semibold text-accent md:inline-flex"
+                >
+                  <User className="h-3.5 w-3.5" strokeWidth={1.9} />
+                  <span className="max-w-[90px] truncate">@{client.username}</span>
+                </Link>
+              </>
+            )}
+
             {/* Compact AR/EN/FR Pills */}
             <div className="inline-flex items-center gap-0.5 rounded-xl border border-line-subtle bg-elevated/60 p-1">
               <Globe
@@ -527,7 +592,16 @@ function OrderChatWorkspace({ orderId }) {
                                   : 'rounded-es-sm border border-line-strong bg-elevated text-ink-primary'
                               )}
                             >
-                              {msg.content}
+                              {msg.content && <div>{msg.content}</div>}
+                              <ChatAttachmentView
+                                attachmentData={msg.attachmentData}
+                                attachmentName={msg.attachmentName}
+                                attachmentType={msg.attachmentType}
+                                isAccentBubble={isClientMsg}
+                                viewPdfLabel={t.orderChat.viewPdf}
+                                fullImageAlt={t.orderChat.fullImageAlt}
+                                closeLabel={t.orderChat.closePreview}
+                              />
                             </div>
                           </div>
                         );
@@ -549,10 +623,55 @@ function OrderChatWorkspace({ orderId }) {
                         </div>
                       )}
 
+                      {attachment && (
+                        <div className="mb-2.5 flex items-center justify-between gap-2 rounded-xl border border-accent-border bg-accent-soft px-3 py-2 text-xs">
+                          <div className="flex min-w-0 items-center gap-2">
+                            {attachment.attachmentType === 'pdf' ? (
+                              <FileText className="h-4 w-4 shrink-0 text-accent" strokeWidth={1.9} />
+                            ) : (
+                              <ImageIcon className="h-4 w-4 shrink-0 text-accent" strokeWidth={1.9} />
+                            )}
+                            <span className="truncate font-medium text-ink-primary">
+                              {attachment.attachmentName}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setAttachment(null)}
+                            aria-label={t.orderChat.removeAttachment}
+                            className="focus-ring rounded-lg p-1 text-ink-secondary hover:text-ink-primary"
+                          >
+                            <X className="h-3.5 w-3.5" strokeWidth={2} />
+                          </button>
+                        </div>
+                      )}
+
                       <form
                         onSubmit={handleSendMessage}
-                        className="flex items-center gap-2.5"
+                        className="flex items-center gap-2"
                       >
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp,application/pdf"
+                          onChange={handleSelectFile}
+                          className="sr-only"
+                        />
+                        <button
+                          type="button"
+                          disabled={sending || preparingFile}
+                          onClick={() => fileInputRef.current?.click()}
+                          aria-label={t.orderChat.attachLabel}
+                          title={t.orderChat.attachLabel}
+                          className="focus-ring flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line-subtle bg-surface/90 text-ink-secondary transition-colors hover:border-accent-border hover:text-accent disabled:opacity-50"
+                        >
+                          {preparingFile ? (
+                            <Loader2 className="h-4 w-4 animate-spin text-accent" strokeWidth={2} />
+                          ) : (
+                            <Paperclip className="h-4 w-4" strokeWidth={1.85} />
+                          )}
+                        </button>
+
                         <input
                           type="text"
                           value={draft}
@@ -560,12 +679,12 @@ function OrderChatWorkspace({ orderId }) {
                           placeholder={t.orderChat.messagePlaceholder}
                           disabled={sending}
                           maxLength={2000}
-                          className="focus-ring h-11 flex-1 rounded-xl border border-line-subtle bg-surface/90 px-4 text-xs text-ink-primary placeholder:text-ink-muted"
+                          className="focus-ring h-11 min-w-0 flex-1 rounded-xl border border-line-subtle bg-surface/90 px-4 text-xs text-ink-primary placeholder:text-ink-muted"
                         />
                         <button
                           type="submit"
-                          disabled={sending || !draft.trim()}
-                          className="focus-ring inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-accent px-5 text-xs font-semibold text-accent-fg shadow-sm transition-all duration-200 hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+                          disabled={sending || (!draft.trim() && !attachment)}
+                          className="focus-ring inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-xs font-semibold text-accent-fg shadow-sm transition-all duration-200 hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 sm:px-5"
                         >
                           {sending ? (
                             <Loader2
@@ -599,7 +718,9 @@ export default function OrderChatClient({ orderId }) {
   return (
     <ThemeProvider>
       <LanguageProvider>
-        <OrderChatWorkspace orderId={orderId} />
+        <ClientAuthProvider>
+          <OrderChatWorkspace orderId={orderId} />
+        </ClientAuthProvider>
       </LanguageProvider>
     </ThemeProvider>
   );

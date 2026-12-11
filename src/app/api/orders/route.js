@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { canUserHandleMessages, requireApiAuth } from '@/lib/apiAuth';
+import { getAuthenticatedClient } from '@/lib/clientAuth';
 
 const VALID_STATUSES = new Set(['PENDING', 'ACCEPTED', 'COMPLETED', 'CANCELLED']);
 
@@ -180,6 +181,8 @@ export async function POST(request) {
 
     const totalAmount = Math.round(rawTotal * 100) / 100;
 
+    const loggedInClient = await getAuthenticatedClient(request);
+
     const createdOrder = await prisma.$transaction(async (tx) => {
       for (const item of orderItemsData) {
         const updated = await tx.product.updateMany({
@@ -208,6 +211,7 @@ export async function POST(request) {
           customerPhone: customerPhone.trim(),
           paymentMethod: 'IN_APP_CHAT',
           status: 'PENDING',
+          clientId: loggedInClient?.id || null,
           assignedToId: null,
           totalAmount,
           items: {

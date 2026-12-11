@@ -5,11 +5,13 @@ import { RefreshCw } from 'lucide-react';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { LanguageProvider, useLanguage } from '@/context/LanguageContext';
 import { CartProvider } from '@/context/CartContext';
+import { ClientAuthProvider } from '@/context/ClientAuthContext';
 import Navbar from './Navbar';
 import HeroSection from './HeroSection';
 import FilterSortBar from './FilterSortBar';
 import ProductGrid from './ProductGrid';
 import CartDrawer from './CartDrawer';
+import ClientAuthModal from './ClientAuthModal';
 import Footer from './Footer';
 import { cn } from '@/lib/utils';
 
@@ -231,6 +233,8 @@ function StorefrontContent({
           refreshCatalog();
         }}
       />
+
+      <ClientAuthModal />
     </div>
   );
 }
@@ -239,9 +243,11 @@ export default function StorefrontShell(props) {
   return (
     <ThemeProvider>
       <LanguageProvider>
-        <CartProvider>
-          <StorefrontContent {...props} />
-        </CartProvider>
+        <ClientAuthProvider>
+          <CartProvider>
+            <StorefrontContent {...props} />
+          </CartProvider>
+        </ClientAuthProvider>
       </LanguageProvider>
     </ThemeProvider>
   );

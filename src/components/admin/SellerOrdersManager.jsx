@@ -17,7 +17,12 @@ import {
   UserCheck,
   X,
   XCircle,
+  Paperclip,
+  FileText,
+  Image as ImageIcon,
 } from 'lucide-react';
+import ChatAttachmentView from '@/components/ui/ChatAttachmentView';
+import { prepareChatAttachment } from '@/lib/chatAttachments';
 import { cn, formatPrice } from '@/lib/utils';
 
 function formatRelativeTime(isoDate) {
@@ -85,6 +90,8 @@ export default function SellerOrdersManager({
   currentUser,
   currency = 'DZD',
   onPendingCountChange,
+  externalSelectedOrderId = null,
+  onClearExternalOrder,
 }) {
   const [orders, setOrders] = useState([]);
   const [loadingOrders, setLoadingOrders] = useState(true);
@@ -100,12 +107,23 @@ export default function SellerOrdersManager({
   const [acceptingId, setAcceptingId] = useState(null);
   const [completing, setCompleting] = useState(false);
   const [draft, setDraft] = useState('');
+  const [attachment, setAttachment] = useState(null);
+  const [preparingFile, setPreparingFile] = useState(false);
   const [sending, setSending] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [noticeMsg, setNoticeMsg] = useState('');
 
   const messagesEndRef = useRef(null);
+  const fileInputRef = useRef(null);
   const prevMsgCountRef = useRef(0);
+
+  useEffect(() => {
+    if (externalSelectedOrderId) {
+      setFilter('ALL');
+      setSelectedOrderId(externalSelectedOrderId);
+      onClearExternalOrder?.();
+    }
+  }, [externalSelectedOrderId, onClearExternalOrder]);
 
   const flashNotice = (text) => {
     setNoticeMsg(text);
@@ -154,9 +172,10 @@ export default function SellerOrdersManager({
       if (!orderId) return;
       if (isInitial) setLoadingChat(true);
       try {
-        const res = await fetch(`/api/orders/${orderId}/messages`, {
-          cache: 'no-store',
-        });
+        const res = await fetch(
+          `/api/orders/${orderId}/messages?viewer=seller`,
+          { cache: 'no-store' }
+        );
         if (!res.ok) return;
         const data = await res.json();
         if (data?.order) setChatOrder(data.order);
@@ -272,10 +291,32 @@ export default function SellerOrdersManager({
     }
   };
 
+  const handleSelectFile = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    setErrorMsg('');
+    setPreparingFile(true);
+    try {
+      const prepared = await prepareChatAttachment(file);
+      setAttachment(prepared);
+    } catch (err) {
+      setErrorMsg(err?.message || 'Unsupported attachment');
+    } finally {
+      setPreparingFile(false);
+    }
+  };
+
   const handleSendSellerMessage = async (event) => {
     event.preventDefault();
     const content = draft.trim();
-    if (!content || !chatOrder?.id || sending || chatOrder.status !== 'ACCEPTED') {
+    if (
+      (!content && !attachment) ||
+      !chatOrder?.id ||
+      sending ||
+      chatOrder.status !== 'ACCEPTED'
+    ) {
       return;
     }
 
@@ -288,6 +329,13 @@ export default function SellerOrdersManager({
         body: JSON.stringify({
           content,
           senderRole: 'SELLER',
+          ...(attachment
+            ? {
+                attachmentData: attachment.attachmentData,
+                attachmentName: attachment.attachmentName,
+                attachmentType: attachment.attachmentType,
+              }
+            : {}),
         }),
       });
       const payload = await res.json();
@@ -296,6 +344,7 @@ export default function SellerOrdersManager({
       }
 
       setDraft('');
+      setAttachment(null);
       setMessages((prev) =>
         prev.some((m) => m.id === payload.id) ? prev : [...prev, payload]
       );
@@ -800,7 +849,13 @@ export default function SellerOrdersManager({
                                   : 'rounded-es-sm border border-line-strong bg-elevated text-ink-primary'
                               )}
                             >
-                              {msg.content}
+                              {msg.content && <div>{msg.content}</div>}
+                              <ChatAttachmentView
+                                attachmentData={msg.attachmentData}
+                                attachmentName={msg.attachmentName}
+                                attachmentType={msg.attachmentType}
+                                isAccentBubble={isSellerMsg}
+                              />
                             </div>
                           </div>
                         );
@@ -811,32 +866,79 @@ export default function SellerOrdersManager({
 
                   {/* Seller Message Composer */}
                   {chatOrder.status === 'ACCEPTED' && canChatInSelected && (
-                    <form
-                      onSubmit={handleSendSellerMessage}
-                      className="flex items-center gap-2.5 border-t border-line-subtle bg-elevated/50 p-4"
-                    >
-                      <input
-                        type="text"
-                        value={draft}
-                        onChange={(e) => setDraft(e.target.value)}
-                        placeholder={`Reply to ${chatOrder.customerName}...`}
-                        disabled={sending}
-                        maxLength={2000}
-                        className="focus-ring h-11 flex-1 rounded-xl border border-line-subtle bg-surface/90 px-4 text-xs text-ink-primary placeholder:text-ink-muted"
-                      />
-                      <button
-                        type="submit"
-                        disabled={sending || !draft.trim()}
-                        className="focus-ring inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-accent px-5 text-xs font-semibold text-accent-fg shadow-sm transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+                    <div className="border-t border-line-subtle bg-elevated/50 p-4">
+                      {attachment && (
+                        <div className="mb-2.5 flex items-center justify-between gap-2 rounded-xl border border-accent-border bg-accent-soft px-3 py-2 text-xs">
+                          <div className="flex min-w-0 items-center gap-2">
+                            {attachment.attachmentType === 'pdf' ? (
+                              <FileText className="h-4 w-4 shrink-0 text-accent" strokeWidth={1.9} />
+                            ) : (
+                              <ImageIcon className="h-4 w-4 shrink-0 text-accent" strokeWidth={1.9} />
+                            )}
+                            <span className="truncate font-medium text-ink-primary">
+                              {attachment.attachmentName}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setAttachment(null)}
+                            aria-label="Remove attachment"
+                            className="focus-ring rounded-lg p-1 text-ink-secondary hover:text-ink-primary"
+                          >
+                            <X className="h-3.5 w-3.5" strokeWidth={2} />
+                          </button>
+                        </div>
+                      )}
+
+                      <form
+                        onSubmit={handleSendSellerMessage}
+                        className="flex items-center gap-2"
                       >
-                        {sending ? (
-                          <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} />
-                        ) : (
-                          <Send className="h-4 w-4" strokeWidth={1.9} />
-                        )}
-                        <span className="hidden sm:inline">Send</span>
-                      </button>
-                    </form>
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp,application/pdf"
+                          onChange={handleSelectFile}
+                          className="sr-only"
+                        />
+                        <button
+                          type="button"
+                          disabled={sending || preparingFile}
+                          onClick={() => fileInputRef.current?.click()}
+                          aria-label="Attach Image or PDF (max 3MB)"
+                          title="Attach Image or PDF (max 3MB)"
+                          className="focus-ring flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line-subtle bg-surface/90 text-ink-secondary transition-colors hover:border-accent-border hover:text-accent disabled:opacity-50"
+                        >
+                          {preparingFile ? (
+                            <Loader2 className="h-4 w-4 animate-spin text-accent" strokeWidth={2} />
+                          ) : (
+                            <Paperclip className="h-4 w-4" strokeWidth={1.85} />
+                          )}
+                        </button>
+
+                        <input
+                          type="text"
+                          value={draft}
+                          onChange={(e) => setDraft(e.target.value)}
+                          placeholder={`Reply to ${chatOrder.customerName}...`}
+                          disabled={sending}
+                          maxLength={2000}
+                          className="focus-ring h-11 min-w-0 flex-1 rounded-xl border border-line-subtle bg-surface/90 px-4 text-xs text-ink-primary placeholder:text-ink-muted"
+                        />
+                        <button
+                          type="submit"
+                          disabled={sending || (!draft.trim() && !attachment)}
+                          className="focus-ring inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-xs font-semibold text-accent-fg shadow-sm transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 sm:px-5"
+                        >
+                          {sending ? (
+                            <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} />
+                          ) : (
+                            <Send className="h-4 w-4" strokeWidth={1.9} />
+                          )}
+                          <span className="hidden sm:inline">Send</span>
+                        </button>
+                      </form>
+                    </div>
                   )}
                 </>
               )}
