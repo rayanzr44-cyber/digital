@@ -5,9 +5,13 @@ import prisma from './prisma';
 import { authOptions } from './auth';
 import { hasPermission } from './permissions';
 import { getRolePermissionsFromDb } from './rolePermissionsStore';
-import { verifyApiToken } from './jwt';
+import {
+  SESSION_COOKIE_NAME,
+  verifyApiToken,
+  verifySessionToken,
+} from './jwt';
 
-function extractApiToken(request) {
+export function extractRawSessionToken(request) {
   let authHeader = request?.headers?.get?.('authorization') || null;
   if (!authHeader) {
     try {
@@ -24,29 +28,45 @@ function extractApiToken(request) {
     }
   }
 
-  let cookieToken = request?.cookies?.get?.('api_token')?.value || null;
-  if (!cookieToken) {
-    try {
-      cookieToken = cookies().get('api_token')?.value || null;
-    } catch {
-      cookieToken = null;
-    }
+  const cookieNames = [SESSION_COOKIE_NAME, 'api_token', 'client_token'];
+  for (const name of cookieNames) {
+    const fromReq = request?.cookies?.get?.(name)?.value;
+    if (fromReq) return fromReq;
   }
 
-  return cookieToken;
+  try {
+    const cookieStore = cookies();
+    for (const name of cookieNames) {
+      const val = cookieStore.get(name)?.value;
+      if (val) return val;
+    }
+  } catch {
+    // Ignore outside request context
+  }
+
+  return null;
 }
 
 /**
- * Resolves the authenticated session from either:
- * 1. `Authorization: Bearer <jwt>` header (or `api_token` cookie) issued by POST /api/auth/login
- * 2. NextAuth JWT session cookie
- * Always loads live role and RBAC permissions from the SQL database.
+ * Checks whether the request carries ANY valid JWT (including a CLIENT JWT),
+ * allowing staff routes to return 403 Forbidden (no self-escalation) when a CLIENT tries to hit them.
+ */
+function hasNonStaffSession(request) {
+  const raw = extractRawSessionToken(request);
+  if (!raw) return false;
+  const payload = verifySessionToken(raw);
+  return Boolean(payload && payload.accountType !== 'STAFF');
+}
+
+/**
+ * Resolves the authenticated STAFF session (`accountType === "STAFF"`).
+ * Always loads live role, canHandleMessages, and RBAC permissions from PostgreSQL.
  */
 export async function getAuthenticatedSession(request = null) {
-  const token = extractApiToken(request);
+  const token = extractRawSessionToken(request);
   if (token) {
     const payload = verifyApiToken(token);
-    if (payload?.sub) {
+    if (payload?.sub && payload.accountType === 'STAFF') {
       const dbUser = await prisma.user.findUnique({
         where: { id: payload.sub },
         select: {
@@ -59,13 +79,17 @@ export async function getAuthenticatedSession(request = null) {
       });
       if (dbUser) {
         const permissions = await getRolePermissionsFromDb(dbUser.role);
+        const canHandleMessages =
+          dbUser.role === 'OWNER' || Boolean(dbUser.canHandleMessages);
         return {
+          accountType: 'STAFF',
           user: {
             id: dbUser.id,
             name: dbUser.name,
             email: dbUser.email,
             role: dbUser.role,
-            canHandleMessages: Boolean(dbUser.canHandleMessages),
+            accountType: 'STAFF',
+            canHandleMessages,
             permissions,
           },
         };
@@ -75,10 +99,33 @@ export async function getAuthenticatedSession(request = null) {
 
   try {
     const session = await getServerSession(authOptions);
-    if (session?.user) {
-      const livePermissions = await getRolePermissionsFromDb(session.user.role);
-      session.user.permissions = livePermissions;
-      return session;
+    if (session?.user?.id) {
+      const dbUser = await prisma.user.findUnique({
+        where: { id: session.user.id },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          canHandleMessages: true,
+        },
+      });
+      if (dbUser) {
+        const livePermissions = await getRolePermissionsFromDb(dbUser.role);
+        return {
+          accountType: 'STAFF',
+          user: {
+            id: dbUser.id,
+            name: dbUser.name,
+            email: dbUser.email,
+            role: dbUser.role,
+            accountType: 'STAFF',
+            canHandleMessages:
+              dbUser.role === 'OWNER' || Boolean(dbUser.canHandleMessages),
+            permissions: livePermissions,
+          },
+        };
+      }
     }
   } catch {
     // Ignore if outside NextAuth context
@@ -87,12 +134,20 @@ export async function getAuthenticatedSession(request = null) {
   return null;
 }
 
+export function canUserHandleMessages(user) {
+  return Boolean(
+    user &&
+      user.accountType === 'STAFF' &&
+      (user.role === 'OWNER' || user.canHandleMessages === true)
+  );
+}
+
 /**
  * Validates an API session against a required permission.
  */
 export function checkApiPermission(session, permission) {
-  if (!session || !session.user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!session || !session.user || session.accountType !== 'STAFF') {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 
   if (!hasPermission(session.user, permission)) {
@@ -102,35 +157,62 @@ export function checkApiPermission(session, permission) {
   return null;
 }
 
-export function canUserHandleMessages(user) {
-  return Boolean(
-    user && (user.role === 'OWNER' || user.canHandleMessages === true)
-  );
-}
-
 /**
- * Requires any authenticated user (regardless of specific permission).
+ * Requires an authenticated STAFF user (`accountType === "STAFF"`).
+ * Returns 403 Forbidden if a CLIENT session attempts to access a staff route.
  */
 export async function requireApiAuth(request = null) {
   const session = await getAuthenticatedSession(request);
-  if (!session || !session.user) {
+  if (!session || !session.user || session.accountType !== 'STAFF') {
+    const status = hasNonStaffSession(request) ? 403 : 401;
     return {
       session: null,
-      errorResponse: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }),
+      errorResponse: NextResponse.json(
+        { error: status === 403 ? 'Forbidden' : 'Unauthorized' },
+        { status }
+      ),
     };
   }
   return { session, errorResponse: null };
 }
 
 /**
- * Loads the current authenticated user and verifies the required permission against live DB rules.
+ * Strict STAFF + Role check returning 403 Forbidden whenever `accountType !== "STAFF"`
+ * or the user lacks the required role (e.g. `OWNER`).
+ */
+export async function requireStaffRole(allowedRoles, request = null) {
+  const session = await getAuthenticatedSession(request);
+  if (!session || !session.user || session.accountType !== 'STAFF') {
+    return {
+      session: null,
+      errorResponse: NextResponse.json({ error: 'Forbidden' }, { status: 403 }),
+    };
+  }
+
+  const roles = Array.isArray(allowedRoles) ? allowedRoles : [allowedRoles];
+  if (!roles.includes(session.user.role)) {
+    return {
+      session,
+      errorResponse: NextResponse.json({ error: 'Forbidden' }, { status: 403 }),
+    };
+  }
+
+  return { session, errorResponse: null };
+}
+
+/**
+ * Loads the current authenticated STAFF user and verifies the required permission against live DB rules.
  */
 export async function requireApiPermission(permission, request = null) {
   const session = await getAuthenticatedSession(request);
-  if (!session || !session.user) {
+  if (!session || !session.user || session.accountType !== 'STAFF') {
+    const status = hasNonStaffSession(request) ? 403 : 401;
     return {
       session: null,
-      errorResponse: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }),
+      errorResponse: NextResponse.json(
+        { error: status === 403 ? 'Forbidden' : 'Unauthorized' },
+        { status }
+      ),
     };
   }
 

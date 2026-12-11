@@ -3,12 +3,18 @@ import bcrypt from 'bcryptjs';
 import prisma from '@/lib/prisma';
 import { signClientToken } from '@/lib/jwt';
 import {
-  attachClientAuthCookies,
+  attachUnifiedSessionCookie,
   PUBLIC_CLIENT_SELECT,
 } from '@/lib/clientAuth';
 
 const USERNAME_REGEX = /^[a-zA-Z0-9_.-]{3,30}$/;
 
+/**
+ * Public Client Signup (`POST /api/client/register`):
+ * Strictly whitelists ONLY `username` and `password`.
+ * Any `role`, `isAdmin`, `accountType`, or `canHandleMessages` fields in the request body
+ * are completely ignored — this endpoint ALWAYS creates a `Client` record only.
+ */
 export async function POST(request) {
   try {
     let body;
@@ -21,7 +27,9 @@ export async function POST(request) {
       );
     }
 
-    const rawUsername = typeof body?.username === 'string' ? body.username.trim() : '';
+    // Strict input whitelist: ONLY username & password
+    const rawUsername =
+      typeof body?.username === 'string' ? body.username.trim() : '';
     const password = typeof body?.password === 'string' ? body.password : '';
 
     if (!USERNAME_REGEX.test(rawUsername)) {
@@ -41,17 +49,26 @@ export async function POST(request) {
       );
     }
 
-    const existing = await prisma.client.findFirst({
-      where: {
-        username: {
-          equals: rawUsername,
-          mode: 'insensitive',
+    // Prevent collisions with existing Client usernames or Staff identifiers
+    const [existingClient, existingStaff] = await Promise.all([
+      prisma.client.findFirst({
+        where: {
+          username: { equals: rawUsername, mode: 'insensitive' },
         },
-      },
-      select: { id: true },
-    });
+        select: { id: true },
+      }),
+      prisma.user.findFirst({
+        where: {
+          OR: [
+            { email: { equals: rawUsername, mode: 'insensitive' } },
+            { name: { equals: rawUsername, mode: 'insensitive' } },
+          ],
+        },
+        select: { id: true },
+      }),
+    ]);
 
-    if (existing) {
+    if (existingClient || existingStaff) {
       return NextResponse.json(
         { error: 'This username is already taken' },
         { status: 409 }
@@ -70,12 +87,28 @@ export async function POST(request) {
       select: PUBLIC_CLIENT_SELECT,
     });
 
-    const { token, expiresIn } = signClientToken(createdClient);
+    const safeClient = {
+      ...createdClient,
+      accountType: 'CLIENT',
+      role: 'CLIENT',
+      canHandleMessages: false,
+    };
+
+    const { token, expiresIn } = signClientToken(safeClient);
     const response = NextResponse.json(
-      { client: createdClient },
+      {
+        accountType: 'CLIENT',
+        role: 'CLIENT',
+        canHandleMessages: false,
+        client: safeClient,
+        user: null,
+      },
       { status: 201 }
     );
-    return attachClientAuthCookies(response, token, expiresIn, createdClient.id);
+
+    return attachUnifiedSessionCookie(response, token, expiresIn, {
+      clientId: safeClient.id,
+    });
   } catch (error) {
     if (error?.code === 'P2002') {
       return NextResponse.json(

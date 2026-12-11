@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 
+export const SESSION_COOKIE_NAME = 'session_token';
 const DEFAULT_EXPIRES_IN_SECONDS = 7 * 24 * 60 * 60; // 7 days
 
 function getJwtSecret() {
@@ -37,7 +38,10 @@ function signSegment(signingInput, secret) {
   );
 }
 
-function verifyRawJwt(token) {
+/**
+ * Verifies any HS256 session JWT and returns its decoded payload, or null if invalid/expired.
+ */
+export function verifySessionToken(token) {
   if (!token || typeof token !== 'string') {
     return null;
   }
@@ -87,22 +91,37 @@ function verifyRawJwt(token) {
 }
 
 /**
- * Signs an HS256 JWT for Admin / Staff authentication.
+ * Signs a unified HS256 JWT explicitly encoding accountType, role, and canHandleMessages.
  */
-export function signApiToken(
-  user,
+export function signUnifiedSessionToken(
+  {
+    id,
+    accountType, // 'STAFF' | 'CLIENT'
+    role, // 'OWNER' | 'CO_OWNER' | 'CATALOG_MANAGER' | 'EMPLOYEE' | 'CLIENT'
+    canHandleMessages = false,
+    identifier = '',
+    name = '',
+  },
   expiresInSeconds = DEFAULT_EXPIRES_IN_SECONDS
 ) {
   const secret = getJwtSecret();
   const nowSeconds = Math.floor(Date.now() / 1000);
   const exp = nowSeconds + expiresInSeconds;
 
+  const resolvedType = accountType === 'STAFF' ? 'STAFF' : 'CLIENT';
+  const resolvedRole = resolvedType === 'STAFF' ? role : 'CLIENT';
+  const resolvedMsgAccess =
+    resolvedType === 'STAFF' &&
+    (resolvedRole === 'OWNER' || Boolean(canHandleMessages));
+
   const header = { alg: 'HS256', typ: 'JWT' };
   const payload = {
-    sub: user.id,
-    email: user.email,
-    role: user.role,
-    accountType: 'STAFF',
+    sub: id,
+    accountType: resolvedType,
+    role: resolvedRole,
+    canHandleMessages: resolvedMsgAccess,
+    identifier,
+    name,
     iat: nowSeconds,
     exp,
   };
@@ -118,11 +137,32 @@ export function signApiToken(
 }
 
 /**
- * Verifies an Admin / Staff JWT (strictly rejects CLIENT tokens).
+ * Signs an HS256 JWT for Admin / Staff authentication.
+ */
+export function signApiToken(
+  user,
+  expiresInSeconds = DEFAULT_EXPIRES_IN_SECONDS
+) {
+  return signUnifiedSessionToken(
+    {
+      id: user.id,
+      accountType: 'STAFF',
+      role: user.role,
+      canHandleMessages:
+        user.role === 'OWNER' || Boolean(user.canHandleMessages),
+      identifier: user.email || user.name || '',
+      name: user.name || '',
+    },
+    expiresInSeconds
+  );
+}
+
+/**
+ * Verifies an Admin / Staff JWT (strictly requires accountType === 'STAFF').
  */
 export function verifyApiToken(token) {
-  const payload = verifyRawJwt(token);
-  if (!payload || payload.accountType === 'CLIENT') {
+  const payload = verifySessionToken(token);
+  if (!payload || payload.accountType !== 'STAFF') {
     return null;
   }
   return payload;
@@ -135,34 +175,24 @@ export function signClientToken(
   client,
   expiresInSeconds = DEFAULT_EXPIRES_IN_SECONDS
 ) {
-  const secret = getJwtSecret();
-  const nowSeconds = Math.floor(Date.now() / 1000);
-  const exp = nowSeconds + expiresInSeconds;
-
-  const header = { alg: 'HS256', typ: 'JWT' };
-  const payload = {
-    sub: client.id,
-    username: client.username,
-    accountType: 'CLIENT',
-    iat: nowSeconds,
-    exp,
-  };
-
-  const signingInput = `${base64UrlEncode(header)}.${base64UrlEncode(payload)}`;
-  const signature = signSegment(signingInput, secret);
-
-  return {
-    token: `${signingInput}.${signature}`,
-    expiresIn: expiresInSeconds,
-    expiresAt: new Date(exp * 1000).toISOString(),
-  };
+  return signUnifiedSessionToken(
+    {
+      id: client.id,
+      accountType: 'CLIENT',
+      role: 'CLIENT',
+      canHandleMessages: false,
+      identifier: client.username || '',
+      name: client.username || '',
+    },
+    expiresInSeconds
+  );
 }
 
 /**
  * Verifies a Storefront Client JWT (strictly requires accountType === 'CLIENT').
  */
 export function verifyClientToken(token) {
-  const payload = verifyRawJwt(token);
+  const payload = verifySessionToken(token);
   if (!payload || payload.accountType !== 'CLIENT') {
     return null;
   }

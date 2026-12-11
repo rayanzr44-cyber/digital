@@ -1,17 +1,9 @@
 import { NextResponse } from 'next/server';
+import { clearAllAuthCookies } from '@/lib/clientAuth';
 
 export async function POST() {
   const response = NextResponse.json({
     message: 'Logged out successfully',
   });
-
-  response.cookies.set('api_token', '', {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
-    path: '/',
-    maxAge: 0,
-  });
-
-  return response;
+  return clearAllAuthCookies(response);
 }

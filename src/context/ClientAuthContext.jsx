@@ -10,6 +10,9 @@ import React, {
 } from 'react';
 
 const ClientAuthContext = createContext({
+  accountType: null, // 'STAFF' | 'CLIENT' | null
+  role: null,
+  staffUser: null,
   client: null,
   loading: true,
   authModalOpen: false,
@@ -23,6 +26,8 @@ const ClientAuthContext = createContext({
 });
 
 export function ClientAuthProvider({ children }) {
+  const [accountType, setAccountType] = useState(null);
+  const [staffUser, setStaffUser] = useState(null);
   const [client, setClient] = useState(null);
   const [loading, setLoading] = useState(true);
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -30,15 +35,33 @@ export function ClientAuthProvider({ children }) {
 
   const refreshClient = useCallback(async () => {
     try {
-      const res = await fetch('/api/client/auth/me', { cache: 'no-store' });
+      const res = await fetch('/api/auth/me', { cache: 'no-store' });
       if (!res.ok) {
+        setAccountType(null);
+        setStaffUser(null);
         setClient(null);
         return null;
       }
       const data = await res.json();
-      setClient(data?.client || null);
-      return data?.client || null;
+      if (data?.accountType === 'STAFF' && data?.user) {
+        setAccountType('STAFF');
+        setStaffUser(data.user);
+        setClient(null);
+        return data.user;
+      }
+      if (data?.accountType === 'CLIENT' && data?.client) {
+        setAccountType('CLIENT');
+        setClient(data.client);
+        setStaffUser(null);
+        return data.client;
+      }
+      setAccountType(null);
+      setStaffUser(null);
+      setClient(null);
+      return null;
     } catch {
+      setAccountType(null);
+      setStaffUser(null);
       setClient(null);
       return null;
     } finally {
@@ -59,23 +82,34 @@ export function ClientAuthProvider({ children }) {
     setAuthModalOpen(false);
   }, []);
 
-  const login = useCallback(async (username, password) => {
-    const res = await fetch('/api/client/auth/login', {
+  const login = useCallback(async (identifier, password) => {
+    const res = await fetch('/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify({ identifier, password }),
     });
     const payload = await res.json();
     if (!res.ok) {
       throw new Error(payload?.error || 'Sign in failed');
     }
-    setClient(payload.client);
+
+    if (payload.accountType === 'STAFF' && payload.user) {
+      setAccountType('STAFF');
+      setStaffUser(payload.user);
+      setClient(null);
+      setAuthModalOpen(false);
+      return payload;
+    }
+
+    setAccountType('CLIENT');
+    setClient(payload.client || null);
+    setStaffUser(null);
     setAuthModalOpen(false);
-    return payload.client;
+    return payload;
   }, []);
 
   const register = useCallback(async (username, password) => {
-    const res = await fetch('/api/client/auth/register', {
+    const res = await fetch('/api/client/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password }),
@@ -84,21 +118,30 @@ export function ClientAuthProvider({ children }) {
     if (!res.ok) {
       throw new Error(payload?.error || 'Registration failed');
     }
-    setClient(payload.client);
+    setAccountType('CLIENT');
+    setClient(payload.client || null);
+    setStaffUser(null);
     setAuthModalOpen(false);
-    return payload.client;
+    return payload;
   }, []);
 
   const logout = useCallback(async () => {
     try {
-      await fetch('/api/client/auth/logout', { method: 'POST' });
+      await fetch('/api/auth/logout', { method: 'POST' });
     } finally {
+      setAccountType(null);
+      setStaffUser(null);
       setClient(null);
     }
   }, []);
 
+  const role = staffUser?.role || (client ? 'CLIENT' : null);
+
   const value = useMemo(
     () => ({
+      accountType,
+      role,
+      staffUser,
       client,
       loading,
       authModalOpen,
@@ -111,6 +154,9 @@ export function ClientAuthProvider({ children }) {
       refreshClient,
     }),
     [
+      accountType,
+      role,
+      staffUser,
       client,
       loading,
       authModalOpen,

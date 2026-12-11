@@ -42,10 +42,7 @@ export function buildApiManifest() {
         receiptPdf: 'GET /api/orders/:id/receipt?download=1&format=pdf|json',
       },
       clients: {
-        register: 'POST /api/client/auth/register',
-        login: 'POST /api/client/auth/login',
-        logout: 'POST /api/client/auth/logout',
-        me: 'GET /api/client/auth/me',
+        register: 'POST /api/client/register',
         myOrders: 'GET /api/client/orders',
         adminAnalytics: 'GET /api/admin/clients',
       },

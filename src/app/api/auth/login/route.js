@@ -1,7 +1,12 @@
 import { NextResponse } from 'next/server';
-import { authenticateUserCredentials } from '@/lib/auth';
+import bcrypt from 'bcryptjs';
+import prisma from '@/lib/prisma';
 import { getRolePermissionsFromDb } from '@/lib/rolePermissionsStore';
-import { signApiToken } from '@/lib/jwt';
+import { signApiToken, signClientToken } from '@/lib/jwt';
+import {
+  attachUnifiedSessionCookie,
+  PUBLIC_CLIENT_SELECT,
+} from '@/lib/clientAuth';
 
 export async function POST(request) {
   try {
@@ -15,47 +20,124 @@ export async function POST(request) {
       );
     }
 
-    const { email, password } = body || {};
-    if (!email || !password) {
+    const rawIdentifier =
+      typeof body?.identifier === 'string'
+        ? body.identifier.trim()
+        : typeof body?.username === 'string'
+          ? body.username.trim()
+          : typeof body?.email === 'string'
+            ? body.email.trim()
+            : '';
+    const password = typeof body?.password === 'string' ? body.password : '';
+
+    if (!rawIdentifier || !password) {
       return NextResponse.json(
-        { error: 'Email and password are required' },
+        { error: 'Username / email and password are required' },
         { status: 400 }
       );
     }
 
-    const user = await authenticateUserCredentials(email, password);
-    if (!user) {
-      return NextResponse.json(
-        { error: 'Invalid email or password' },
-        { status: 401 }
-      );
-    }
-
-    const permissions = await getRolePermissionsFromDb(user.role);
-    const { token, expiresIn, expiresAt } = signApiToken(user);
-
-    const response = NextResponse.json({
-      token,
-      tokenType: 'Bearer',
-      expiresIn,
-      expiresAt,
-      user: {
-        ...user,
-        permissions,
+    // 1. Check Staff / Admin `User` table first (case-insensitive email or username/name)
+    const staffCandidates = await prisma.user.findMany({
+      where: {
+        OR: [
+          { email: { equals: rawIdentifier, mode: 'insensitive' } },
+          { name: { equals: rawIdentifier, mode: 'insensitive' } },
+        ],
       },
     });
 
-    response.cookies.set('api_token', token, {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production',
-      path: '/',
-      maxAge: expiresIn,
+    for (const staffUser of staffCandidates) {
+      const validStaffPass = await bcrypt.compare(password, staffUser.password);
+      if (validStaffPass) {
+        const permissions = await getRolePermissionsFromDb(staffUser.role);
+        const canHandleMessages =
+          staffUser.role === 'OWNER' || Boolean(staffUser.canHandleMessages);
+
+        const safeStaff = {
+          id: staffUser.id,
+          name: staffUser.name,
+          email: staffUser.email,
+          role: staffUser.role,
+          accountType: 'STAFF',
+          canHandleMessages,
+          permissions,
+        };
+
+        const { token, expiresIn, expiresAt } = signApiToken(safeStaff);
+
+        const response = NextResponse.json({
+          accountType: 'STAFF',
+          role: safeStaff.role,
+          canHandleMessages,
+          redirectUrl: '/admin',
+          expiresIn,
+          expiresAt,
+          user: safeStaff,
+          client: null,
+        });
+
+        return attachUnifiedSessionCookie(response, token, expiresIn);
+      }
+    }
+
+    // 2. Not matched as Staff -> check `Client` table (case-insensitive username)
+    const clientRecord = await prisma.client.findFirst({
+      where: {
+        username: {
+          equals: rawIdentifier,
+          mode: 'insensitive',
+        },
+      },
     });
 
-    return response;
+    if (clientRecord) {
+      const validClientPass = await bcrypt.compare(
+        password,
+        clientRecord.passwordHash
+      );
+      if (validClientPass) {
+        const updatedClient = await prisma.client.update({
+          where: { id: clientRecord.id },
+          data: {
+            visitCount: { increment: 1 },
+            lastVisitAt: new Date(),
+          },
+          select: PUBLIC_CLIENT_SELECT,
+        });
+
+        const safeClient = {
+          ...updatedClient,
+          accountType: 'CLIENT',
+          role: 'CLIENT',
+          canHandleMessages: false,
+        };
+
+        const { token, expiresIn, expiresAt } = signClientToken(safeClient);
+
+        const response = NextResponse.json({
+          accountType: 'CLIENT',
+          role: 'CLIENT',
+          canHandleMessages: false,
+          redirectUrl: '/',
+          expiresIn,
+          expiresAt,
+          client: safeClient,
+          user: null,
+        });
+
+        return attachUnifiedSessionCookie(response, token, expiresIn, {
+          clientId: safeClient.id,
+        });
+      }
+    }
+
+    return NextResponse.json(
+      { error: 'Invalid username or password' },
+      { status: 401 }
+    );
   } catch (error) {
-    console.error('Error during login:', error);
+    console.error('Error during unified login:', error);
     return NextResponse.json(
       { error: 'Authentication failed' },
       { status: 500 }

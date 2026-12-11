@@ -1,14 +1,13 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { PERMISSIONS } from '@/lib/permissions';
-import { requireApiPermission } from '@/lib/apiAuth';
+import { ASSIGNABLE_ROLES } from '@/lib/permissions';
+import { requireStaffRole } from '@/lib/apiAuth';
+
+const ALL_STAFF_ROLES = ['OWNER', ...ASSIGNABLE_ROLES];
 
 export async function GET(request) {
   try {
-    const { errorResponse } = await requireApiPermission(
-      PERMISSIONS.VIEW_DASHBOARD,
-      request
-    );
+    const { errorResponse } = await requireStaffRole(ALL_STAFF_ROLES, request);
     if (errorResponse) {
       return errorResponse;
     }

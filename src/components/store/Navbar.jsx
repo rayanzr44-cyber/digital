@@ -10,12 +10,13 @@ import {
   X,
   Menu,
   Command,
-  Shield,
+  LayoutDashboard,
   Globe,
   ChevronDown,
   Check,
   User,
   LogIn,
+  LogOut,
 } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
 import { useLanguage } from '@/context/LanguageContext';
@@ -36,7 +37,14 @@ export default function Navbar({
   const { theme, toggleTheme } = useTheme();
   const { locale, setLocale, t } = useLanguage();
   const { totalItems, hydrated, openCart } = useCart();
-  const { client, openAuthModal } = useClientAuth();
+  const { accountType, staffUser, client, openAuthModal, logout } =
+    useClientAuth();
+
+  const isStaff = accountType === 'STAFF' && Boolean(staffUser);
+  const isClient = accountType === 'CLIENT' && Boolean(client);
+  const canStaffMessages =
+    isStaff &&
+    (staffUser.role === 'OWNER' || staffUser.canHandleMessages === true);
 
   const [searchExpanded, setSearchExpanded] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -190,9 +198,9 @@ export default function Navbar({
           </nav>
         </div>
 
-        {/* Right Controls: Clean Horizontal on Desktop/Tablet, Ultra-Compact on Mobile (320px+) */}
+        {/* Right Controls: Zero Admin Hints unless logged in as STAFF */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          {/* Expandable Search Bar (Tablet & Desktop; Mobile uses drawer search) */}
+          {/* Expandable Search Bar (Tablet & Desktop) */}
           <div
             ref={searchContainerRef}
             className="relative hidden items-center md:flex"
@@ -254,7 +262,7 @@ export default function Navbar({
             )}
           </div>
 
-          {/* Language Switcher Dropdown (Tablet & Desktop; Mobile has full-width switcher in drawer) */}
+          {/* Language Switcher Dropdown */}
           <div ref={langMenuRef} className="relative hidden sm:block">
             <button
               type="button"
@@ -338,12 +346,43 @@ export default function Navbar({
             )}
           </div>
 
-          {/* Client Account / Sign In + Notification Bell */}
-          {client ? (
+          {/* Role-Based Account Controls:
+              - STAFF ONLY: Dashboard button + seller notifications
+              - CLIENT: My Orders / Account + client notifications
+              - LOGGED OUT: Unified Sign In button (zero Admin hints) */}
+          {isStaff ? (
+            <>
+              {canStaffMessages && (
+                <NotificationBell
+                  scope="seller"
+                  enabled={canStaffMessages}
+                  labels={t.nav}
+                />
+              )}
+              <Link
+                href="/admin"
+                aria-label={t.nav.adminTitle}
+                title={t.nav.adminTitle}
+                className="focus-ring hidden h-10 items-center gap-1.5 rounded-xl border border-accent-border bg-accent px-3.5 text-xs font-semibold text-accent-fg shadow-sm transition-all duration-200 hover:bg-accent-hover md:flex"
+              >
+                <LayoutDashboard className="h-3.5 w-3.5 shrink-0" strokeWidth={1.9} />
+                <span>{t.nav.admin}</span>
+              </Link>
+              <button
+                type="button"
+                onClick={logout}
+                aria-label={t.nav.signOut}
+                title={t.nav.signOut}
+                className="focus-ring hidden h-10 w-10 items-center justify-center rounded-xl border border-line-subtle bg-elevated/60 text-ink-secondary transition-colors hover:border-line-strong hover:text-ink-primary md:flex"
+              >
+                <LogOut className="h-4 w-4" strokeWidth={1.8} />
+              </button>
+            </>
+          ) : isClient ? (
             <>
               <NotificationBell
                 scope="client"
-                enabled={Boolean(client)}
+                enabled={isClient}
                 labels={t.nav}
               />
               <Link
@@ -366,18 +405,7 @@ export default function Navbar({
             </button>
           )}
 
-          {/* Admin Panel Link (Desktop & Tablet) */}
-          <Link
-            href="/admin"
-            aria-label={t.nav.adminTitle}
-            title={t.nav.adminTitle}
-            className="focus-ring hidden h-10 items-center gap-1.5 rounded-xl border border-line-subtle bg-elevated/60 px-3 text-xs font-medium text-ink-secondary transition-all duration-200 ease-executive hover:border-line-strong hover:bg-elevated hover:text-ink-primary md:flex"
-          >
-            <Shield className="h-4 w-4" strokeWidth={1.8} />
-            <span className="hidden xl:inline">{t.nav.admin}</span>
-          </Link>
-
-          {/* Theme Toggle (Desktop & Tablet; Mobile has full toggle in drawer) */}
+          {/* Theme Toggle */}
           <button
             type="button"
             onClick={toggleTheme}
@@ -402,7 +430,7 @@ export default function Navbar({
             )}
           </button>
 
-          {/* Cart Trigger — Always Accessible (Min 44px Tap Target on Mobile) */}
+          {/* Cart Trigger */}
           <button
             type="button"
             onClick={openCart}
@@ -426,7 +454,7 @@ export default function Navbar({
             </span>
           </button>
 
-          {/* Mobile & Tablet Menu Trigger (Min 44px Tap Target) */}
+          {/* Mobile & Tablet Menu Trigger */}
           <button
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
@@ -530,9 +558,31 @@ export default function Navbar({
             </div>
           </div>
 
-          {/* Client Account Row (Mobile & Tablet Drawer) */}
-          <div className="border-t border-line-subtle pt-3 md:hidden">
-            {client ? (
+          {/* Role-Based Account & Theme Row (Zero Admin links for Clients / Guests) */}
+          <div className="space-y-2 border-t border-line-subtle pt-3 md:hidden">
+            {isStaff ? (
+              <div className="grid grid-cols-2 gap-2">
+                <Link
+                  href="/admin"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="focus-ring flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-accent px-3 text-xs font-semibold text-accent-fg shadow-sm"
+                >
+                  <LayoutDashboard className="h-4 w-4" strokeWidth={1.9} />
+                  <span>{t.nav.admin}</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    logout();
+                  }}
+                  className="focus-ring flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-line-strong bg-elevated px-3 text-xs font-medium text-ink-primary"
+                >
+                  <LogOut className="h-4 w-4 text-accent" strokeWidth={1.8} />
+                  <span>{t.nav.signOut}</span>
+                </button>
+              </div>
+            ) : isClient ? (
               <Link
                 href="/account"
                 onClick={() => setMobileMenuOpen(false)}
@@ -570,14 +620,11 @@ export default function Navbar({
                 </button>
               </div>
             )}
-          </div>
 
-          {/* Quick Actions: Theme Toggle + Admin Link */}
-          <div className="grid grid-cols-2 gap-2 border-t border-line-subtle pt-3 md:hidden">
             <button
               type="button"
               onClick={toggleTheme}
-              className="focus-ring flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-line-subtle bg-elevated px-3 text-xs font-medium text-ink-primary transition-colors hover:border-line-strong"
+              className="focus-ring flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-line-subtle bg-elevated px-3 text-xs font-medium text-ink-primary transition-colors hover:border-line-strong sm:hidden"
             >
               {theme === 'dark' ? (
                 <>
@@ -591,15 +638,6 @@ export default function Navbar({
                 </>
               )}
             </button>
-
-            <Link
-              href="/admin"
-              onClick={() => setMobileMenuOpen(false)}
-              className="focus-ring flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-line-subtle bg-elevated px-3 text-xs font-medium text-ink-primary transition-colors hover:border-line-strong"
-            >
-              <Shield className="h-4 w-4 text-accent" strokeWidth={1.8} />
-              <span>{t.nav.adminTitle}</span>
-            </Link>
           </div>
         </div>
       )}

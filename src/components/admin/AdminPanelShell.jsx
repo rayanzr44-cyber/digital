@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   BarChart3,
   Package,
@@ -18,21 +19,26 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { ThemeProvider, useTheme } from '@/context/ThemeContext';
-import AdminLoginCard from './AdminLoginCard';
 import SellerOrdersManager from './SellerOrdersManager';
 import ClientsAnalyticsManager from './ClientsAnalyticsManager';
 import AnalyticsSection from './AnalyticsSection';
 import CatalogManager from './CatalogManager';
 import StaffRoleManager from './StaffRoleManager';
 import NotificationBell from '@/components/ui/NotificationBell';
-import { PERMISSIONS, ROLE_LABELS, hasPermission } from '@/lib/permissions';
+import { ROLE_LABELS } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 
-function AdminWorkspace() {
+function AdminWorkspace({ initialUser = null }) {
+  const router = useRouter();
   const { theme, toggleTheme } = useTheme();
-  const [user, setUser] = useState(null);
-  const [checkingAuth, setCheckingAuth] = useState(true);
-  const [activeTab, setActiveTab] = useState('orders'); // 'orders' | 'clients' | 'analytics' | 'catalog' | 'staff'
+  const [user, setUser] = useState(initialUser);
+  const [checkingAuth, setCheckingAuth] = useState(!initialUser);
+
+  const initialCanMsg =
+    initialUser?.role === 'OWNER' || initialUser?.canHandleMessages === true;
+  const [activeTab, setActiveTab] = useState(
+    initialCanMsg ? 'orders' : 'analytics'
+  );
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [pendingOrdersCount, setPendingOrdersCount] = useState(0);
   const [jumpOrderId, setJumpOrderId] = useState(null);
@@ -80,16 +86,28 @@ function AdminWorkspace() {
         const res = await fetch('/api/auth/me', { cache: 'no-store' });
         if (res.ok) {
           const payload = await res.json();
-          if (mounted && payload?.user) {
-            setUser(payload.user);
-            const hasMsgAccess =
-              payload.user.role === 'OWNER' ||
-              payload.user.canHandleMessages === true;
-            setActiveTab(hasMsgAccess ? 'orders' : 'analytics');
+          if (mounted) {
+            if (payload?.accountType === 'STAFF' && payload?.user) {
+              setUser(payload.user);
+              const hasMsgAccess =
+                payload.user.role === 'OWNER' ||
+                payload.user.canHandleMessages === true;
+              setActiveTab((prev) =>
+                prev === 'orders' && !hasMsgAccess ? 'analytics' : prev
+              );
+            } else {
+              setUser(null);
+              router.replace('/');
+            }
           }
+        } else if (mounted) {
+          setUser(null);
+          router.replace('/');
         }
       } catch {
-        // Unauthenticated
+        if (mounted && !initialUser) {
+          router.replace('/');
+        }
       } finally {
         if (mounted) setCheckingAuth(false);
       }
@@ -97,10 +115,10 @@ function AdminWorkspace() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [initialUser, router]);
 
   useEffect(() => {
-    if (user) {
+    if (user && user.accountType === 'STAFF') {
       loadCatalogAndSettings();
     }
   }, [user, loadCatalogAndSettings]);
@@ -116,9 +134,15 @@ function AdminWorkspace() {
   }, [sidebarOpen]);
 
   const canAccessMessages =
-    Boolean(user) && (user.role === 'OWNER' || user.canHandleMessages === true);
+    Boolean(user) &&
+    user.accountType === 'STAFF' &&
+    (user.role === 'OWNER' || user.canHandleMessages === true);
 
-  // Keep pending badge synced every 5s ONLY for authorized users (Owner or canHandleMessages)
+  // Strictly ONLY OWNER sees Staff / Role management
+  const canManageStaff =
+    Boolean(user) && user.accountType === 'STAFF' && user.role === 'OWNER';
+
+  // Keep pending badge synced every 5s ONLY for authorized users
   useEffect(() => {
     if (!user || !canAccessMessages || activeTab === 'orders') return;
 
@@ -144,7 +168,7 @@ function AdminWorkspace() {
       active = false;
       window.clearInterval(timer);
     };
-  }, [user, activeTab]);
+  }, [user, canAccessMessages, activeTab]);
 
   const handleLogout = async () => {
     try {
@@ -152,38 +176,28 @@ function AdminWorkspace() {
     } finally {
       setUser(null);
       setSidebarOpen(false);
-      setActiveTab('orders');
+      router.replace('/');
     }
   };
 
-  if (checkingAuth) {
+  if (checkingAuth || !user || user.accountType !== 'STAFF') {
     return (
       <div className="flex min-h-screen w-full items-center justify-center bg-canvas text-ink-secondary">
         <div className="flex items-center gap-2.5 text-xs">
           <Loader2 className="h-4 w-4 animate-spin text-accent" strokeWidth={1.9} />
-          <span>Verifying Admin Session...</span>
+          <span>Loading workspace...</span>
         </div>
       </div>
     );
   }
 
-  if (!user) {
-    return (
-      <AdminLoginCard
-        onAuthenticated={(loggedInUser) => {
-          setUser(loggedInUser);
-          const hasMsgAccess =
-            loggedInUser?.role === 'OWNER' ||
-            loggedInUser?.canHandleMessages === true;
-          setActiveTab(hasMsgAccess ? 'orders' : 'analytics');
-        }}
-      />
-    );
+  let resolvedTab = activeTab;
+  if (resolvedTab === 'orders' && !canAccessMessages) {
+    resolvedTab = 'analytics';
   }
-
-  const canManageStaff = hasPermission(user, PERMISSIONS.MANAGE_USERS);
-  const resolvedTab =
-    activeTab === 'orders' && !canAccessMessages ? 'analytics' : activeTab;
+  if (resolvedTab === 'staff' && !canManageStaff) {
+    resolvedTab = 'analytics';
+  }
 
   const navItems = [
     ...(canAccessMessages
@@ -243,7 +257,7 @@ function AdminWorkspace() {
         </div>
 
         {/* Navigation Links */}
-        <nav aria-label="Admin sections" className="space-y-1.5">
+        <nav aria-label="Dashboard sections" className="space-y-1.5">
           {navItems.map(({ id, label, Icon, badge }) => {
             const active = resolvedTab === id;
             return (
@@ -332,7 +346,7 @@ function AdminWorkspace() {
         <aside
           role="dialog"
           aria-modal="true"
-          aria-label="Admin navigation sidebar"
+          aria-label="Dashboard navigation sidebar"
           className={cn(
             'liquid-glass-strong fixed inset-y-0 start-0 z-10 w-[84%] max-w-xs overflow-y-auto border-e border-line-strong shadow-2xl transition-transform duration-300 ease-executive',
             sidebarOpen ? 'translate-x-0' : '-translate-x-full'
@@ -351,7 +365,7 @@ function AdminWorkspace() {
               <button
                 type="button"
                 onClick={() => setSidebarOpen(true)}
-                aria-label="Open admin menu"
+                aria-label="Open menu"
                 className="focus-ring flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-line-subtle bg-elevated/60 text-ink-secondary transition-colors hover:border-line-strong hover:text-ink-primary lg:hidden"
               >
                 <Menu className="h-5 w-5" strokeWidth={1.8} />
@@ -478,10 +492,10 @@ function AdminWorkspace() {
   );
 }
 
-export default function AdminPanelShell() {
+export default function AdminPanelShell({ initialUser = null }) {
   return (
     <ThemeProvider>
-      <AdminWorkspace />
+      <AdminWorkspace initialUser={initialUser} />
     </ThemeProvider>
   );
 }

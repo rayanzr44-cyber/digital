@@ -5,16 +5,16 @@ import {
   ASSIGNABLE_ROLES,
   PERMISSION_GROUPS,
   normalizePermissionList,
-  PERMISSIONS,
 } from '@/lib/permissions';
 import { getAllRolePermissionsFromDb } from '@/lib/rolePermissionsStore';
-import { requireApiAuth, requireApiPermission } from '@/lib/apiAuth';
+import { requireStaffRole } from '@/lib/apiAuth';
 
 const CONFIGURABLE_ROLES = ASSIGNABLE_ROLES;
+const ALL_STAFF_ROLES = ['OWNER', ...ASSIGNABLE_ROLES];
 
 export async function GET(request) {
   try {
-    const { errorResponse } = await requireApiAuth(request);
+    const { errorResponse } = await requireStaffRole(ALL_STAFF_ROLES, request);
     if (errorResponse) {
       return errorResponse;
     }
@@ -36,19 +36,9 @@ export async function GET(request) {
 
 export async function PUT(request) {
   try {
-    const { session, errorResponse } = await requireApiPermission(
-      PERMISSIONS.MANAGE_USERS,
-      request
-    );
+    const { errorResponse } = await requireStaffRole('OWNER', request);
     if (errorResponse) {
       return errorResponse;
-    }
-
-    if (session.user.role !== 'OWNER') {
-      return NextResponse.json(
-        { error: 'Only the store Owner can modify role permissions' },
-        { status: 403 }
-      );
     }
 
     let body;

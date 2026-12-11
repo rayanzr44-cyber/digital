@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import prisma from '@/lib/prisma';
-import { PERMISSIONS, ASSIGNABLE_ROLES } from '@/lib/permissions';
-import { requireApiPermission } from '@/lib/apiAuth';
+import { ASSIGNABLE_ROLES } from '@/lib/permissions';
+import { requireStaffRole } from '@/lib/apiAuth';
 
 const USER_SELECT = {
   id: true,
@@ -19,10 +19,7 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function GET(request) {
   try {
-    const { errorResponse } = await requireApiPermission(
-      PERMISSIONS.MANAGE_USERS,
-      request
-    );
+    const { errorResponse } = await requireStaffRole('OWNER', request);
     if (errorResponse) {
       return errorResponse;
     }
@@ -46,10 +43,7 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const { session, errorResponse } = await requireApiPermission(
-      PERMISSIONS.MANAGE_USERS,
-      request
-    );
+    const { session, errorResponse } = await requireStaffRole('OWNER', request);
     if (errorResponse) {
       return errorResponse;
     }

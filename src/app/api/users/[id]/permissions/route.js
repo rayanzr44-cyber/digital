@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { requireApiAuth } from '@/lib/apiAuth';
+import { requireStaffRole } from '@/lib/apiAuth';
 
 const USER_SELECT = {
   id: true,
@@ -14,17 +14,9 @@ const USER_SELECT = {
 
 export async function PATCH(request, { params }) {
   try {
-    const { session, errorResponse } = await requireApiAuth(request);
+    const { errorResponse } = await requireStaffRole('OWNER', request);
     if (errorResponse) {
       return errorResponse;
-    }
-
-    // Strictly Owner-only permission control
-    if (session.user.role !== 'OWNER') {
-      return NextResponse.json(
-        { error: 'Forbidden: Only the Store Owner can modify user permissions' },
-        { status: 403 }
-      );
     }
 
     const id = params?.id;
