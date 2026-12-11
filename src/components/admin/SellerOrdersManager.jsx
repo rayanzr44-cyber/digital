@@ -307,11 +307,19 @@ export default function SellerOrdersManager({
     }
   };
 
+  const hasMessagesAccess =
+    currentUser?.role === 'OWNER' || currentUser?.canHandleMessages === true;
+
   const canChatInSelected =
+    hasMessagesAccess &&
     chatOrder?.status === 'ACCEPTED' &&
     (!chatOrder.assignedToId ||
       chatOrder.assignedToId === currentUser?.id ||
       currentUser?.role === 'OWNER');
+
+  if (!hasMessagesAccess) {
+    return null;
+  }
 
   return (
     <div className="space-y-5">

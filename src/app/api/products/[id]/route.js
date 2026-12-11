@@ -104,6 +104,7 @@ export async function PUT(request, { params }) {
       }
     }
 
+    let effectivePrice = existingProduct.price;
     if (body?.price !== undefined) {
       const parsedPrice = parseFloat(body.price);
       if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
@@ -112,7 +113,43 @@ export async function PUT(request, { params }) {
           { status: 400 }
         );
       }
-      updateData.price = parsedPrice;
+      effectivePrice = Math.round(parsedPrice * 100) / 100;
+      updateData.price = effectivePrice;
+    }
+
+    if (body?.originalPrice !== undefined || body?.discountPercent !== undefined) {
+      const rawOrig = body?.originalPrice;
+      const rawPct = body?.discountPercent;
+
+      if (rawOrig === null || rawOrig === '' || Number(rawPct) === 0) {
+        updateData.originalPrice = null;
+        updateData.discountPercent = 0;
+      } else {
+        const parsedOrig = parseFloat(rawOrig);
+        if (Number.isFinite(parsedOrig) && parsedOrig > effectivePrice) {
+          const roundedOrig = Math.round(parsedOrig * 100) / 100;
+          const computedPct = Math.round(
+            ((roundedOrig - effectivePrice) / roundedOrig) * 100
+          );
+          const parsedPct = parseInt(rawPct, 10);
+          updateData.originalPrice = roundedOrig;
+          updateData.discountPercent =
+            Number.isInteger(parsedPct) && parsedPct > 0 && parsedPct < 100
+              ? parsedPct
+              : Math.max(1, Math.min(99, computedPct));
+        } else {
+          updateData.originalPrice = null;
+          updateData.discountPercent = 0;
+        }
+      }
+    }
+
+    if (body?.isActive !== undefined) {
+      updateData.isActive = Boolean(body.isActive);
+    }
+
+    if (body?.isFeatured !== undefined) {
+      updateData.isFeatured = Boolean(body.isFeatured);
     }
 
     if (body?.quantity !== undefined) {

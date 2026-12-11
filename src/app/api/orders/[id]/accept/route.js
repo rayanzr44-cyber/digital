@@ -1,12 +1,19 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { requireApiAuth } from '@/lib/apiAuth';
+import { canUserHandleMessages, requireApiAuth } from '@/lib/apiAuth';
 
 export async function POST(request, { params }) {
   try {
     const { session, errorResponse } = await requireApiAuth(request);
     if (errorResponse) {
       return errorResponse;
+    }
+
+    if (!canUserHandleMessages(session.user)) {
+      return NextResponse.json(
+        { error: 'Forbidden: Messages & Order Chat access is required' },
+        { status: 403 }
+      );
     }
 
     const id = params?.id;

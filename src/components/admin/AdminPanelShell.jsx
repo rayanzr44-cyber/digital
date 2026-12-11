@@ -41,7 +41,7 @@ function AdminWorkspace() {
   const loadCatalogAndSettings = useCallback(async () => {
     try {
       const [prodRes, catRes, setRes] = await Promise.all([
-        fetch('/api/products', { cache: 'no-store' }),
+        fetch('/api/products?includeInactive=1', { cache: 'no-store' }),
         fetch('/api/categories', { cache: 'no-store' }),
         fetch('/api/settings', { cache: 'no-store' }),
       ]);
@@ -78,6 +78,10 @@ function AdminWorkspace() {
           const payload = await res.json();
           if (mounted && payload?.user) {
             setUser(payload.user);
+            const hasMsgAccess =
+              payload.user.role === 'OWNER' ||
+              payload.user.canHandleMessages === true;
+            setActiveTab(hasMsgAccess ? 'orders' : 'analytics');
           }
         }
       } catch {
@@ -107,9 +111,12 @@ function AdminWorkspace() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [sidebarOpen]);
 
-  // Keep pending badge synced every 5s even when viewing another admin tab
+  const canAccessMessages =
+    Boolean(user) && (user.role === 'OWNER' || user.canHandleMessages === true);
+
+  // Keep pending badge synced every 5s ONLY for authorized users (Owner or canHandleMessages)
   useEffect(() => {
-    if (!user || activeTab === 'orders') return;
+    if (!user || !canAccessMessages || activeTab === 'orders') return;
 
     let active = true;
     const pollPending = async () => {
@@ -161,20 +168,30 @@ function AdminWorkspace() {
       <AdminLoginCard
         onAuthenticated={(loggedInUser) => {
           setUser(loggedInUser);
+          const hasMsgAccess =
+            loggedInUser?.role === 'OWNER' ||
+            loggedInUser?.canHandleMessages === true;
+          setActiveTab(hasMsgAccess ? 'orders' : 'analytics');
         }}
       />
     );
   }
 
   const canManageStaff = hasPermission(user, PERMISSIONS.MANAGE_USERS);
+  const resolvedTab =
+    activeTab === 'orders' && !canAccessMessages ? 'analytics' : activeTab;
 
   const navItems = [
-    {
-      id: 'orders',
-      label: 'Orders & Chat',
-      Icon: MessageSquare,
-      badge: pendingOrdersCount > 0 ? pendingOrdersCount : null,
-    },
+    ...(canAccessMessages
+      ? [
+          {
+            id: 'orders',
+            label: 'Messages / Order Chat',
+            Icon: MessageSquare,
+            badge: pendingOrdersCount > 0 ? pendingOrdersCount : null,
+          },
+        ]
+      : []),
     { id: 'analytics', label: 'Analytics', Icon: BarChart3, badge: null },
     { id: 'catalog', label: 'Catalog Management', Icon: Package, badge: null },
     ...(canManageStaff
@@ -223,7 +240,7 @@ function AdminWorkspace() {
         {/* Navigation Links */}
         <nav aria-label="Admin sections" className="space-y-1.5">
           {navItems.map(({ id, label, Icon, badge }) => {
-            const active = activeTab === id;
+            const active = resolvedTab === id;
             return (
               <button
                 key={id}
@@ -337,11 +354,11 @@ function AdminWorkspace() {
 
               <div className="min-w-0">
                 <span className="block truncate text-sm font-semibold tracking-tight text-ink-primary sm:text-base">
-                  {activeTab === 'orders'
-                    ? 'Live Orders & Seller Chat'
-                    : activeTab === 'analytics'
+                  {resolvedTab === 'orders'
+                    ? 'Messages & Order Chat'
+                    : resolvedTab === 'analytics'
                       ? 'Users & Visitors Analytics'
-                      : activeTab === 'staff' && canManageStaff
+                      : resolvedTab === 'staff' && canManageStaff
                         ? 'Employees & Role Assignment'
                         : 'Catalog Management'}
                 </span>
@@ -349,16 +366,18 @@ function AdminWorkspace() {
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
-              {pendingOrdersCount > 0 && activeTab !== 'orders' && (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('orders')}
-                  className="focus-ring inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-accent-border bg-accent-soft px-3 text-xs font-semibold text-accent"
-                >
-                  <MessageSquare className="h-3.5 w-3.5" strokeWidth={2} />
-                  <span className="num-tabular">{pendingOrdersCount} pending</span>
-                </button>
-              )}
+              {canAccessMessages &&
+                pendingOrdersCount > 0 &&
+                resolvedTab !== 'orders' && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('orders')}
+                    className="focus-ring inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-accent-border bg-accent-soft px-3 text-xs font-semibold text-accent"
+                  >
+                    <MessageSquare className="h-3.5 w-3.5" strokeWidth={2} />
+                    <span className="num-tabular">{pendingOrdersCount} pending</span>
+                  </button>
+                )}
 
               <button
                 type="button"
@@ -381,35 +400,35 @@ function AdminWorkspace() {
           <div className="mb-6 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
             <div className="min-w-0">
               <h1 className="text-2xl font-semibold tracking-tight text-ink-primary sm:text-3xl">
-                {activeTab === 'orders'
-                  ? 'Live Orders & Seller Chat'
-                  : activeTab === 'analytics'
+                {resolvedTab === 'orders'
+                  ? 'Messages & Order Chat'
+                  : resolvedTab === 'analytics'
                     ? 'Users & Visitors Analytics'
-                    : activeTab === 'staff' && canManageStaff
+                    : resolvedTab === 'staff' && canManageStaff
                       ? 'Employees & Role Assignment'
                       : 'Catalog Management'}
               </h1>
               <p className="mt-1 text-xs text-ink-secondary sm:text-sm">
-                {activeTab === 'orders'
+                {resolvedTab === 'orders'
                   ? 'Accept incoming orders in real time, chat directly with clients, and mark orders completed.'
-                  : activeTab === 'analytics'
+                  : resolvedTab === 'analytics'
                     ? 'Live tracked storefront visitors, registered accounts, and client growth over time.'
-                    : activeTab === 'staff' && canManageStaff
-                      ? 'Create employee accounts, assign roles and positions, and control catalog permissions.'
-                      : 'Update product prices, product photos, and catalog categories.'}
+                    : resolvedTab === 'staff' && canManageStaff
+                      ? 'Create employee accounts, assign roles, and control Messages Access permissions.'
+                      : 'Manage product pricing, live discounts, photos, and catalog categories.'}
               </p>
             </div>
           </div>
 
-          {activeTab === 'orders' ? (
+          {resolvedTab === 'orders' && canAccessMessages ? (
             <SellerOrdersManager
               currentUser={user}
               currency={currency}
               onPendingCountChange={setPendingOrdersCount}
             />
-          ) : activeTab === 'analytics' ? (
+          ) : resolvedTab === 'analytics' ? (
             <AnalyticsSection />
-          ) : activeTab === 'staff' && canManageStaff ? (
+          ) : resolvedTab === 'staff' && canManageStaff ? (
             <StaffRoleManager currentUser={user} />
           ) : (
             <CatalogManager

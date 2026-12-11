@@ -1,18 +1,21 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { PERMISSIONS } from '@/lib/permissions';
-import { requireApiPermission } from '@/lib/apiAuth';
+import { canUserHandleMessages, requireApiAuth } from '@/lib/apiAuth';
 
 const VALID_STATUSES = new Set(['PENDING', 'ACCEPTED', 'COMPLETED', 'CANCELLED']);
 
 export async function GET(request) {
   try {
-    const { errorResponse } = await requireApiPermission(
-      PERMISSIONS.VIEW_ORDERS,
-      request
-    );
+    const { session, errorResponse } = await requireApiAuth(request);
     if (errorResponse) {
       return errorResponse;
+    }
+
+    if (!canUserHandleMessages(session.user)) {
+      return NextResponse.json(
+        { error: 'Forbidden: Messages & Order Chat access is required' },
+        { status: 403 }
+      );
     }
 
     const { searchParams } = new URL(request.url);

@@ -31,27 +31,58 @@ export function formatPrice(amount, currency = 'DZD') {
 }
 
 /**
- * Derives status badges ("New", "In Stock", "Sold Out") and vector artwork keys
- * for Star Services products using direct manual pricing (no auto-discounts).
+ * Derives status badges ("-X%", "Featured", "New", "In Stock", "Sold Out"),
+ * verified DB discount metadata, and vector artwork keys for Star Services products.
  */
 export function resolveProductMerchandising(product, index = 0) {
   const name = (product?.nameEn || '').toLowerCase();
   const qty = Number(product?.quantity ?? 0);
+  const price = Number(product?.price ?? 0);
+  const rawOriginal =
+    product?.originalPrice !== null && product?.originalPrice !== undefined
+      ? Number(product.originalPrice)
+      : null;
 
+  const hasDiscount =
+    Number.isFinite(rawOriginal) && rawOriginal > price && price >= 0;
+
+  let discountPercent = 0;
+  if (hasDiscount) {
+    const storedPct = Number(product?.discountPercent ?? 0);
+    if (Number.isFinite(storedPct) && storedPct > 0 && storedPct < 100) {
+      discountPercent = Math.round(storedPct);
+    } else {
+      discountPercent = Math.max(
+        1,
+        Math.min(99, Math.round(((rawOriginal - price) / rawOriginal) * 100))
+      );
+    }
+  }
+
+  const isFeatured = Boolean(product?.isFeatured);
   const isNew =
-    name.includes('google ai') ||
-    name.includes('capcut') ||
-    name.includes('netflix') ||
-    index === 0;
+    !hasDiscount &&
+    (name.includes('google ai') ||
+      name.includes('capcut') ||
+      name.includes('netflix') ||
+      index === 0);
 
   const badges = [];
   if (qty <= 0) {
-    badges.push({ label: 'Sold Out', tone: 'muted' });
+    badges.push({ key: 'soldOut', label: 'Sold Out', tone: 'muted' });
   } else {
-    if (isNew) {
-      badges.push({ label: 'New', tone: 'accent' });
+    if (hasDiscount && discountPercent > 0) {
+      badges.push({
+        key: 'discount',
+        label: `-${discountPercent}%`,
+        tone: 'accent',
+      });
+    } else if (isFeatured) {
+      badges.push({ key: 'featured', label: 'Featured', tone: 'accent' });
+    } else if (isNew) {
+      badges.push({ key: 'new', label: 'New', tone: 'accent' });
     }
-    badges.push({ label: 'In Stock', tone: 'neutral' });
+    badges.push({ key: 'inStock', label: 'In Stock', tone: 'neutral' });
   }
 
   let visualKey = 'streaming';
@@ -59,7 +90,8 @@ export function resolveProductMerchandising(product, index = 0) {
   else if (name.includes('spotify')) visualKey = 'spotify';
   else if (name.includes('canva')) visualKey = 'canva';
   else if (name.includes('capcut')) visualKey = 'capcut';
-  else if (name.includes('google ai') || name.includes('gemini')) visualKey = 'google-ai';
+  else if (name.includes('google ai') || name.includes('gemini'))
+    visualKey = 'google-ai';
   else if (name.includes('snapchat')) visualKey = 'snapchat';
   else if (name.includes('ps5') || name.includes('xbox')) visualKey = 'console';
   else if (name.includes('steam')) visualKey = 'steam';
@@ -67,6 +99,10 @@ export function resolveProductMerchandising(product, index = 0) {
   return {
     badges,
     inStock: qty > 0,
+    hasDiscount,
+    originalPrice: hasDiscount ? rawOriginal : null,
+    discountPercent,
+    isFeatured,
     visualKey,
   };
 }

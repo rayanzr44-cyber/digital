@@ -8,14 +8,15 @@ datasource db {
 }
 
 model User {
-  id             String   @id @default(cuid())
-  name           String
-  email          String   @unique
-  password       String
-  role           String   @default("EMPLOYEE")
-  assignedOrders Order[]  @relation("AssignedOrders")
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id                String   @id @default(cuid())
+  name              String
+  email             String   @unique
+  password          String
+  role              String   @default("EMPLOYEE")
+  canHandleMessages Boolean  @default(false)
+  assignedOrders    Order[]  @relation("AssignedOrders")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 }
 
 model RolePermission {
@@ -40,21 +41,25 @@ model Category {
 }
 
 model Product {
-  id            String      @id @default(cuid())
-  nameEn        String
-  nameAr        String      @default("")
-  nameFr        String      @default("")
-  descriptionEn String      @default("")
-  descriptionAr String      @default("")
-  descriptionFr String      @default("")
-  price         Float
-  quantity      Int         @default(0)
-  image         String      @default("")
-  categoryId    String
-  category      Category    @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
-  orderItems    OrderItem[]
+  id              String      @id @default(cuid())
+  nameEn          String
+  nameAr          String      @default("")
+  nameFr          String      @default("")
+  descriptionEn   String      @default("")
+  descriptionAr   String      @default("")
+  descriptionFr   String      @default("")
+  price           Float
+  originalPrice   Float?
+  discountPercent Int?        @default(0)
+  quantity        Int         @default(0)
+  isActive        Boolean     @default(true)
+  isFeatured      Boolean     @default(false)
+  image           String      @default("")
+  categoryId      String
+  category        Category    @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  orderItems      OrderItem[]
 }
 
 model Order {

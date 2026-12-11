@@ -9,6 +9,7 @@ const USER_SELECT = {
   name: true,
   email: true,
   role: true,
+  canHandleMessages: true,
   createdAt: true,
   updatedAt: true,
 };

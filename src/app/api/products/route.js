@@ -1,15 +1,62 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { PERMISSIONS } from '@/lib/permissions';
-import { requireApiPermission } from '@/lib/apiAuth';
+import { getAuthenticatedSession, requireApiPermission } from '@/lib/apiAuth';
+
+function normalizeDiscountFields(parsedPrice, rawOriginalPrice, rawDiscountPercent) {
+  let originalPrice = null;
+  let discountPercent = 0;
+
+  if (
+    rawOriginalPrice !== undefined &&
+    rawOriginalPrice !== null &&
+    rawOriginalPrice !== ''
+  ) {
+    const parsedOrig = parseFloat(rawOriginalPrice);
+    if (Number.isFinite(parsedOrig) && parsedOrig > parsedPrice) {
+      originalPrice = Math.round(parsedOrig * 100) / 100;
+      const computedPct = Math.round(
+        ((originalPrice - parsedPrice) / originalPrice) * 100
+      );
+      const parsedPct = parseInt(rawDiscountPercent, 10);
+      discountPercent =
+        Number.isInteger(parsedPct) && parsedPct > 0 && parsedPct < 100
+          ? parsedPct
+          : Math.max(1, Math.min(99, computedPct));
+    }
+  } else if (
+    rawDiscountPercent !== undefined &&
+    rawDiscountPercent !== null &&
+    rawDiscountPercent !== ''
+  ) {
+    const parsedPct = parseInt(rawDiscountPercent, 10);
+    if (Number.isInteger(parsedPct) && parsedPct > 0 && parsedPct < 100) {
+      discountPercent = parsedPct;
+      originalPrice =
+        Math.round((parsedPrice / (1 - parsedPct / 100)) * 100) / 100;
+    }
+  }
+
+  return { originalPrice, discountPercent };
+}
 
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
     const categoryId = searchParams.get('categoryId')?.trim();
     const search = searchParams.get('search')?.trim();
+    const includeInactive = searchParams.get('includeInactive') === '1';
 
     const where = {};
+
+    if (includeInactive) {
+      const session = await getAuthenticatedSession(request);
+      if (!session?.user) {
+        where.isActive = true;
+      }
+    } else {
+      where.isActive = true;
+    }
 
     if (categoryId) {
       where.categoryId = categoryId;
@@ -17,9 +64,9 @@ export async function GET(request) {
 
     if (search) {
       where.OR = [
-        { nameEn: { contains: search } },
-        { nameAr: { contains: search } },
-        { nameFr: { contains: search } },
+        { nameEn: { contains: search, mode: 'insensitive' } },
+        { nameAr: { contains: search, mode: 'insensitive' } },
+        { nameFr: { contains: search, mode: 'insensitive' } },
       ];
     }
 
@@ -28,9 +75,7 @@ export async function GET(request) {
       include: {
         category: true,
       },
-      orderBy: {
-        createdAt: 'desc',
-      },
+      orderBy: [{ isFeatured: 'desc' }, { createdAt: 'desc' }],
     });
 
     return NextResponse.json(products);
@@ -71,7 +116,11 @@ export async function POST(request) {
       descriptionAr = '',
       descriptionFr = '',
       price,
+      originalPrice: rawOriginalPrice = null,
+      discountPercent: rawDiscountPercent = 0,
       quantity = 0,
+      isActive = true,
+      isFeatured = false,
       image = '',
       categoryId,
     } = body || {};
@@ -117,16 +166,30 @@ export async function POST(request) {
       );
     }
 
+    const roundedPrice = Math.round(parsedPrice * 100) / 100;
+    const { originalPrice, discountPercent } = normalizeDiscountFields(
+      roundedPrice,
+      rawOriginalPrice,
+      rawDiscountPercent
+    );
+
     const product = await prisma.product.create({
       data: {
         nameEn: nameEn.trim(),
         nameAr: typeof nameAr === 'string' ? nameAr.trim() : '',
         nameFr: typeof nameFr === 'string' ? nameFr.trim() : '',
-        descriptionEn: typeof descriptionEn === 'string' ? descriptionEn.trim() : '',
-        descriptionAr: typeof descriptionAr === 'string' ? descriptionAr.trim() : '',
-        descriptionFr: typeof descriptionFr === 'string' ? descriptionFr.trim() : '',
-        price: parsedPrice,
+        descriptionEn:
+          typeof descriptionEn === 'string' ? descriptionEn.trim() : '',
+        descriptionAr:
+          typeof descriptionAr === 'string' ? descriptionAr.trim() : '',
+        descriptionFr:
+          typeof descriptionFr === 'string' ? descriptionFr.trim() : '',
+        price: roundedPrice,
+        originalPrice,
+        discountPercent,
         quantity: parsedQuantity,
+        isActive: Boolean(isActive),
+        isFeatured: Boolean(isFeatured),
         image: typeof image === 'string' ? image.trim() : '',
         categoryId: existingCategory.id,
       },

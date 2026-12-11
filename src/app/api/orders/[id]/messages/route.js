@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthenticatedSession } from '@/lib/apiAuth';
+import {
+  canUserHandleMessages,
+  getAuthenticatedSession,
+} from '@/lib/apiAuth';
 
 export async function GET(request, { params }) {
   try {
@@ -60,6 +63,12 @@ export async function GET(request, { params }) {
     const currency = settingsMap.currency || 'DZD';
 
     const isSeller = Boolean(session?.user);
+    if (isSeller && !canUserHandleMessages(session.user)) {
+      return NextResponse.json(
+        { error: 'Forbidden: You do not have permission to view order messages' },
+        { status: 403 }
+      );
+    }
 
     const safeOrder = {
       id: order.id,
@@ -168,12 +177,25 @@ export async function POST(request, { params }) {
     const requestedRole = String(body?.senderRole || '').trim().toUpperCase();
     const session = await getAuthenticatedSession(request);
 
+    if (session?.user && !canUserHandleMessages(session.user)) {
+      return NextResponse.json(
+        { error: 'Forbidden: You do not have permission to handle order messages' },
+        { status: 403 }
+      );
+    }
+
     let senderRole = 'CLIENT';
     let senderName = order.customerName || 'Client';
 
     if (requestedRole === 'SELLER') {
       if (!session?.user) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      }
+      if (!canUserHandleMessages(session.user)) {
+        return NextResponse.json(
+          { error: 'Forbidden: Messages access is required' },
+          { status: 403 }
+        );
       }
       if (
         order.assignedToId &&

@@ -49,7 +49,13 @@ export async function getAuthenticatedSession(request = null) {
     if (payload?.sub) {
       const dbUser = await prisma.user.findUnique({
         where: { id: payload.sub },
-        select: { id: true, name: true, email: true, role: true },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          canHandleMessages: true,
+        },
       });
       if (dbUser) {
         const permissions = await getRolePermissionsFromDb(dbUser.role);
@@ -59,6 +65,7 @@ export async function getAuthenticatedSession(request = null) {
             name: dbUser.name,
             email: dbUser.email,
             role: dbUser.role,
+            canHandleMessages: Boolean(dbUser.canHandleMessages),
             permissions,
           },
         };
@@ -93,6 +100,12 @@ export function checkApiPermission(session, permission) {
   }
 
   return null;
+}
+
+export function canUserHandleMessages(user) {
+  return Boolean(
+    user && (user.role === 'OWNER' || user.canHandleMessages === true)
+  );
 }
 
 /**

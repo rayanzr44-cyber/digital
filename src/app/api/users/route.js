@@ -9,6 +9,7 @@ const USER_SELECT = {
   name: true,
   email: true,
   role: true,
+  canHandleMessages: true,
   createdAt: true,
   updatedAt: true,
 };
@@ -45,7 +46,7 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const { errorResponse } = await requireApiPermission(
+    const { session, errorResponse } = await requireApiPermission(
       PERMISSIONS.MANAGE_USERS,
       request
     );
@@ -63,7 +64,7 @@ export async function POST(request) {
       );
     }
 
-    const { name, email, password, role } = body || {};
+    const { name, email, password, role, canHandleMessages = false } = body || {};
 
     if (typeof name !== 'string' || !name.trim()) {
       return NextResponse.json(
@@ -117,6 +118,8 @@ export async function POST(request) {
         email: normalizedEmail,
         password: hashedPassword,
         role,
+        canHandleMessages:
+          session.user.role === 'OWNER' ? Boolean(canHandleMessages) : false,
       },
       select: USER_SELECT,
     });

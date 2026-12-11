@@ -41,6 +41,7 @@ export async function authenticateUserCredentials(email, password) {
     name: user.name,
     email: user.email,
     role: user.role,
+    canHandleMessages: Boolean(user.canHandleMessages),
   };
 }
 
@@ -73,13 +74,20 @@ export const authOptions = {
         try {
           const dbUser = await prisma.user.findUnique({
             where: { id: token.id },
-            select: { id: true, name: true, email: true, role: true },
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              role: true,
+              canHandleMessages: true,
+            },
           });
           if (dbUser) {
             session.user.id = dbUser.id;
             session.user.name = dbUser.name;
             session.user.email = dbUser.email;
             session.user.role = dbUser.role;
+            session.user.canHandleMessages = Boolean(dbUser.canHandleMessages);
             session.user.permissions = await getRolePermissionsFromDb(dbUser.role);
             return session;
           }
@@ -88,6 +96,7 @@ export const authOptions = {
         }
         session.user.id = token.id;
         session.user.role = token.role;
+        session.user.canHandleMessages = false;
         session.user.permissions = await getRolePermissionsFromDb(token.role);
       }
       return session;

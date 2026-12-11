@@ -100,6 +100,7 @@ export const TRANSLATIONS = {
       addMore: 'Add',
       badges: {
         new: 'New',
+        featured: 'Featured',
         inStock: 'In Stock',
         soldOut: 'Sold Out',
       },
@@ -287,6 +288,7 @@ export const TRANSLATIONS = {
       addMore: 'Ajouter',
       badges: {
         new: 'Nouveau',
+        featured: 'Vedette',
         inStock: 'En stock',
         soldOut: 'Rupture',
       },
@@ -474,6 +476,7 @@ export const TRANSLATIONS = {
       addMore: 'إضافة',
       badges: {
         new: 'جديد',
+        featured: 'مميز',
         inStock: 'متوفر',
         soldOut: 'نفذت الكمية',
       },

@@ -8,8 +8,9 @@ async function loadStorefrontData() {
   try {
     const [products, categories, settings] = await Promise.all([
       prisma.product.findMany({
+        where: { isActive: true },
         include: { category: true },
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ isFeatured: 'desc' }, { createdAt: 'desc' }],
       }),
       prisma.category.findMany({
         include: {

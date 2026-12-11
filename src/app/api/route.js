@@ -46,6 +46,7 @@ export function buildApiManifest() {
         create: 'POST /api/users',
         detail: 'GET /api/users/:id',
         update: 'PUT /api/users/:id',
+        permissions: 'PATCH /api/users/:id/permissions',
         delete: 'DELETE /api/users/:id',
       },
       roles: {

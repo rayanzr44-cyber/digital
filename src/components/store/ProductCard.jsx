@@ -8,11 +8,15 @@ import { getLocalizedField } from '@/lib/i18n';
 import ProductArtwork from '@/components/ui/ProductArtwork';
 import { cn, formatPrice, resolveProductMerchandising } from '@/lib/utils';
 
-function translateBadgeLabel(label, badgeDict) {
-  if (label === 'New') return badgeDict.new;
-  if (label === 'In Stock') return badgeDict.inStock;
-  if (label === 'Sold Out') return badgeDict.soldOut;
-  return label;
+function translateBadgeLabel(badge, badgeDict) {
+  if (badge.key === 'discount') return badge.label;
+  if (badge.key === 'featured' || badge.label === 'Featured') {
+    return badgeDict.featured || 'Featured';
+  }
+  if (badge.label === 'New') return badgeDict.new;
+  if (badge.label === 'In Stock') return badgeDict.inStock;
+  if (badge.label === 'Sold Out') return badgeDict.soldOut;
+  return badge.label;
 }
 
 export default function ProductCard({
@@ -24,7 +28,7 @@ export default function ProductCard({
   const { locale, t } = useLanguage();
   const [justAdded, setJustAdded] = useState(false);
 
-  const { badges, inStock, visualKey } =
+  const { badges, inStock, hasDiscount, originalPrice, visualKey } =
     resolveProductMerchandising(product, index);
 
   const productName = getLocalizedField(product, 'name', locale) || product.nameEn;
@@ -61,13 +65,13 @@ export default function ProductCard({
           alt={productName}
         />
 
-        {/* Minimal Overlaid Status Badges */}
+        {/* Minimal Overlaid Status Badges ("-X%", "Featured", "New", "In Stock") */}
         <div className="pointer-events-none absolute start-3.5 top-3.5 z-20 flex flex-wrap items-center gap-1.5">
           {badges.map((badge) => (
             <span
               key={badge.label}
               className={cn(
-                'num-tabular inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium tracking-tight backdrop-blur-md',
+                'num-tabular inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold tracking-tight backdrop-blur-md',
                 badge.tone === 'accent' &&
                   'border border-accent-border bg-accent text-accent-fg shadow-sm',
                 badge.tone === 'neutral' &&
@@ -76,7 +80,7 @@ export default function ProductCard({
                   'border border-line-subtle bg-elevated/90 text-ink-muted'
               )}
             >
-              {translateBadgeLabel(badge.label, t.product.badges)}
+              {translateBadgeLabel(badge, t.product.badges)}
             </span>
           ))}
         </div>
@@ -105,13 +109,19 @@ export default function ProductCard({
           </p>
         </div>
 
-        {/* Bold Tabular Pricing + Clean "Add to Cart" Action (44px min tap target on mobile) */}
+        {/* Bold Tabular Pricing (with Strikethrough Original Price when discounted) + "Add to Cart" */}
         <div className="mt-5 flex flex-wrap items-end justify-between gap-3 border-t border-line-subtle pt-4">
           <div className="flex min-w-0 flex-col">
-            <span className="text-[11px] text-ink-muted">
-              {t.product.instantAccess}
-            </span>
-            <span className="num-tabular text-lg font-semibold tracking-tight text-ink-primary">
+            {hasDiscount ? (
+              <span className="num-tabular text-xs font-medium text-ink-muted line-through">
+                {formatPrice(originalPrice, currency)}
+              </span>
+            ) : (
+              <span className="text-[11px] text-ink-muted">
+                {t.product.instantAccess}
+              </span>
+            )}
+            <span className="num-tabular text-lg font-bold tracking-tight text-ink-primary">
               {formatPrice(product.price, currency)}
             </span>
           </div>

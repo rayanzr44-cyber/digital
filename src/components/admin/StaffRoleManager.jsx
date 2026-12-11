@@ -11,6 +11,7 @@ import {
   AlertCircle,
   KeyRound,
   X,
+  MessageSquare,
 } from 'lucide-react';
 import {
   ASSIGNABLE_ROLES,
@@ -38,13 +39,17 @@ export default function StaffRoleManager({ currentUser }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState('CATALOG_MANAGER');
+  const [initialMessagesAccess, setInitialMessagesAccess] = useState(false);
   const [creating, setCreating] = useState(false);
 
-  // Password reset inline state
+  // Password reset & permissions inline state
   const [resetUserId, setResetUserId] = useState(null);
   const [newPassword, setNewPassword] = useState('');
   const [savingRoleFor, setSavingRoleFor] = useState(null);
+  const [togglingMsgFor, setTogglingMsgFor] = useState(null);
   const [savingMatrix, setSavingMatrix] = useState(false);
+
+  const isOwner = currentUser?.role === 'OWNER';
 
   const flashStatus = (msg) => {
     setStatusNotice(msg);
@@ -100,6 +105,7 @@ export default function StaffRoleManager({ currentUser }) {
           email: email.trim(),
           password,
           role,
+          canHandleMessages: isOwner ? initialMessagesAccess : false,
         }),
       });
       const payload = await res.json();
@@ -111,6 +117,7 @@ export default function StaffRoleManager({ currentUser }) {
       setEmail('');
       setPassword('');
       setRole('CATALOG_MANAGER');
+      setInitialMessagesAccess(false);
       flashStatus(`Employee account created for ${payload.name}.`);
       loadStaffAndRoles();
     } catch (err) {
@@ -193,6 +200,40 @@ export default function StaffRoleManager({ currentUser }) {
       flashStatus(`Removed account for ${staffUser.name}.`);
     } catch (err) {
       setErrorMsg(err?.message || 'Failed to delete employee.');
+    }
+  };
+
+  const handleToggleMessagesAccess = async (staffUser) => {
+    if (!isOwner || staffUser.role === 'OWNER') return;
+    const nextValue = !Boolean(staffUser.canHandleMessages);
+    setErrorMsg('');
+    setTogglingMsgFor(staffUser.id);
+    try {
+      const res = await fetch(`/api/users/${staffUser.id}/permissions`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ canHandleMessages: nextValue }),
+      });
+      const payload = await res.json();
+      if (!res.ok) {
+        throw new Error(
+          payload?.error || 'Failed to update Messages Access permission.'
+        );
+      }
+      setUsers((prev) =>
+        prev.map((u) =>
+          u.id === staffUser.id
+            ? { ...u, canHandleMessages: Boolean(payload.canHandleMessages) }
+            : u
+        )
+      );
+      flashStatus(
+        `Messages Access ${payload.canHandleMessages ? 'enabled' : 'disabled'} for ${payload.name}.`
+      );
+    } catch (err) {
+      setErrorMsg(err?.message || 'Unable to update Messages Access.');
+    } finally {
+      setTogglingMsgFor(null);
     }
   };
 
@@ -356,6 +397,42 @@ export default function StaffRoleManager({ currentUser }) {
             </select>
           </div>
 
+          {isOwner && (
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-line-subtle bg-elevated/60 px-3.5 py-2.5">
+              <div className="min-w-0">
+                <label
+                  htmlFor="emp-msg-access"
+                  className="block cursor-pointer text-xs font-medium text-ink-primary"
+                >
+                  Messages Access
+                </label>
+                <p className="text-[10px] text-ink-muted">
+                  Allow accepting orders &amp; live client chat
+                </p>
+              </div>
+              <button
+                id="emp-msg-access"
+                type="button"
+                role="switch"
+                aria-checked={initialMessagesAccess}
+                onClick={() => setInitialMessagesAccess((prev) => !prev)}
+                className={cn(
+                  'focus-ring relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors duration-200',
+                  initialMessagesAccess
+                    ? 'border-accent bg-accent'
+                    : 'border-line-strong bg-surface'
+                )}
+              >
+                <span
+                  className={cn(
+                    'inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-200',
+                    initialMessagesAccess ? 'translate-x-5' : 'translate-x-1'
+                  )}
+                />
+              </button>
+            </div>
+          )}
+
           <button
             type="submit"
             disabled={creating}
@@ -433,12 +510,54 @@ export default function StaffRoleManager({ currentUser }) {
                       </div>
 
                       {isOwnerAccount ? (
-                        <div className="inline-flex self-start items-center gap-1.5 rounded-xl border border-line-subtle bg-elevated/60 px-3 py-1.5 text-[11px] font-medium text-ink-secondary sm:self-auto">
+                        <div className="inline-flex self-start items-center gap-1.5 rounded-xl border border-accent-border bg-accent-soft px-3 py-1.5 text-[11px] font-medium text-accent sm:self-auto">
                           <Shield className="h-3.5 w-3.5 text-accent" strokeWidth={1.8} />
-                          <span>Full Owner Access</span>
+                          <span>Full Owner &amp; Messages Access</span>
                         </div>
                       ) : (
                         <div className="flex flex-wrap items-center gap-2">
+                          {/* Owner-Controlled Messages Access Toggle Switch */}
+                          <div className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-line-subtle bg-elevated/70 px-3 py-1.5 sm:min-h-[36px]">
+                            <MessageSquare
+                              className={cn(
+                                'h-3.5 w-3.5 shrink-0',
+                                staff.canHandleMessages
+                                  ? 'text-accent'
+                                  : 'text-ink-muted'
+                              )}
+                              strokeWidth={1.85}
+                            />
+                            <span className="text-[11px] font-medium text-ink-secondary">
+                              Messages Access
+                            </span>
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={Boolean(staff.canHandleMessages)}
+                              aria-label={`Toggle Messages Access for ${staff.name}`}
+                              disabled={!isOwner || togglingMsgFor === staff.id}
+                              onClick={() => handleToggleMessagesAccess(staff)}
+                              className={cn(
+                                'focus-ring relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors duration-200',
+                                staff.canHandleMessages
+                                  ? 'border-accent bg-accent'
+                                  : 'border-line-strong bg-surface',
+                                !isOwner || togglingMsgFor === staff.id
+                                  ? 'cursor-not-allowed opacity-60'
+                                  : 'cursor-pointer'
+                              )}
+                            >
+                              <span
+                                className={cn(
+                                  'inline-block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform duration-200',
+                                  staff.canHandleMessages
+                                    ? 'translate-x-4'
+                                    : 'translate-x-0.5'
+                                )}
+                              />
+                            </button>
+                          </div>
+
                           <select
                             aria-label={`Change role for ${staff.name}`}
                             value={staff.role}

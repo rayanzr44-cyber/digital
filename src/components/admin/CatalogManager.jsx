@@ -7,13 +7,14 @@ import {
   Plus,
   Pencil,
   Trash2,
-  Upload,
   X,
   Check,
-  Loader2,
   AlertCircle,
+  EyeOff,
+  Star,
 } from 'lucide-react';
 import ProductArtwork from '@/components/ui/ProductArtwork';
+import ProductEditorModal from './ProductEditorModal';
 import {
   cn,
   formatPrice,
@@ -59,8 +60,13 @@ export default function CatalogManager({
       id: null,
       nameEn: '',
       descriptionEn: '',
-      price: '1000',
+      regularPrice: '1000',
+      salePrice: '1000',
+      discountEnabled: false,
+      discountPercent: '0',
       quantity: 100,
+      isActive: true,
+      isFeatured: false,
       image: '',
       categoryId: categories[0]?.id || '',
     });
@@ -68,12 +74,33 @@ export default function CatalogManager({
 
   const openEditProductEditor = (product) => {
     setErrorMsg('');
+    const currentPrice = Number(product.price ?? 0);
+    const origPrice =
+      product.originalPrice !== null && product.originalPrice !== undefined
+        ? Number(product.originalPrice)
+        : null;
+    const hasDiscount =
+      Number.isFinite(origPrice) && origPrice > currentPrice && currentPrice >= 0;
+    const computedPct = hasDiscount
+      ? Number(product.discountPercent) > 0
+        ? Math.round(Number(product.discountPercent))
+        : Math.max(
+            1,
+            Math.min(99, Math.round(((origPrice - currentPrice) / origPrice) * 100))
+          )
+      : 0;
+
     setEditingProduct({
       id: product.id,
       nameEn: product.nameEn || '',
       descriptionEn: product.descriptionEn || '',
-      price: String(product.price ?? 0),
+      regularPrice: String(hasDiscount ? origPrice : currentPrice),
+      salePrice: String(currentPrice),
+      discountEnabled: hasDiscount,
+      discountPercent: String(computedPct),
       quantity: Number(product.quantity ?? 0),
+      isActive: product.isActive !== false,
+      isFeatured: Boolean(product.isFeatured),
       image: product.image || '',
       categoryId: product.categoryId || categories[0]?.id || '',
     });
@@ -115,9 +142,24 @@ export default function CatalogManager({
     if (!editingProduct) return;
     setErrorMsg('');
 
-    const parsedPrice = parseFloat(editingProduct.price);
-    if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
-      setErrorMsg('Please enter a valid non-negative price.');
+    const regularPrice = parseFloat(editingProduct.regularPrice);
+    if (!Number.isFinite(regularPrice) || regularPrice < 0) {
+      setErrorMsg('Please enter a valid non-negative regular price.');
+      return;
+    }
+
+    const discountEnabled = Boolean(editingProduct.discountEnabled);
+    const salePrice = discountEnabled
+      ? parseFloat(editingProduct.salePrice)
+      : regularPrice;
+
+    if (!Number.isFinite(salePrice) || salePrice < 0) {
+      setErrorMsg('Please enter a valid non-negative sale price.');
+      return;
+    }
+
+    if (discountEnabled && salePrice >= regularPrice) {
+      setErrorMsg('Sale price must be lower than the Regular Price when discount is enabled.');
       return;
     }
 
@@ -130,6 +172,19 @@ export default function CatalogManager({
       setErrorMsg('Please select a category.');
       return;
     }
+
+    const finalPrice = discountEnabled ? salePrice : regularPrice;
+    const originalPrice = discountEnabled ? regularPrice : null;
+    const discountPercent = discountEnabled
+      ? Math.max(
+          1,
+          Math.min(
+            99,
+            parseInt(editingProduct.discountPercent, 10) ||
+              Math.round(((regularPrice - salePrice) / regularPrice) * 100)
+          )
+        )
+      : 0;
 
     setSavingProduct(true);
     try {
@@ -145,8 +200,12 @@ export default function CatalogManager({
         body: JSON.stringify({
           nameEn: editingProduct.nameEn.trim(),
           descriptionEn: editingProduct.descriptionEn.trim(),
-          price: parsedPrice,
+          price: finalPrice,
+          originalPrice,
+          discountPercent,
           quantity: Math.max(0, parseInt(editingProduct.quantity, 10) || 0),
+          isActive: editingProduct.isActive !== false,
+          isFeatured: Boolean(editingProduct.isFeatured),
           image: editingProduct.image.trim(),
           categoryId: editingProduct.categoryId,
         }),
@@ -349,7 +408,10 @@ export default function CatalogManager({
             return (
               <div
                 key={product.id}
-                className="liquid-card flex flex-col overflow-hidden rounded-2xl"
+                className={cn(
+                  'liquid-card flex flex-col overflow-hidden rounded-2xl',
+                  product.isActive === false && 'opacity-70'
+                )}
               >
                 <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-line-subtle bg-elevated">
                   <ProductArtwork
@@ -357,9 +419,28 @@ export default function CatalogManager({
                     visualKey={meta.visualKey}
                     alt={product.nameEn}
                   />
-                  <span className="absolute left-3 top-3 rounded-full border border-line-strong bg-surface/90 px-2.5 py-0.5 text-[11px] font-medium text-ink-primary backdrop-blur-md">
-                    {product.category?.nameEn || 'Uncategorized'}
-                  </span>
+                  <div className="absolute start-3 top-3 flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-full border border-line-strong bg-surface/90 px-2.5 py-0.5 text-[11px] font-medium text-ink-primary backdrop-blur-md">
+                      {product.category?.nameEn || 'Uncategorized'}
+                    </span>
+                    {meta.hasDiscount && (
+                      <span className="num-tabular rounded-full border border-accent-border bg-accent px-2 py-0.5 text-[10px] font-semibold text-accent-fg shadow-sm">
+                        -{meta.discountPercent}%
+                      </span>
+                    )}
+                    {product.isFeatured && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-accent-border bg-surface/90 px-2 py-0.5 text-[10px] font-semibold text-accent backdrop-blur-md">
+                        <Star className="h-2.5 w-2.5" strokeWidth={2} />
+                        <span>Featured</span>
+                      </span>
+                    )}
+                    {product.isActive === false && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-line-strong bg-elevated/95 px-2 py-0.5 text-[10px] font-medium text-ink-muted">
+                        <EyeOff className="h-2.5 w-2.5" strokeWidth={2} />
+                        <span>Hidden</span>
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <div className="flex flex-1 flex-col justify-between p-4">
@@ -374,6 +455,11 @@ export default function CatalogManager({
 
                   <div className="mt-4 flex items-center justify-between border-t border-line-subtle pt-3.5">
                     <div>
+                      {meta.hasDiscount && (
+                        <span className="num-tabular block text-[11px] text-ink-muted line-through">
+                          {formatPrice(meta.originalPrice, currency)}
+                        </span>
+                      )}
                       <span className="num-tabular block text-base font-semibold text-ink-primary">
                         {formatPrice(product.price, currency)}
                       </span>
@@ -570,253 +656,18 @@ export default function CatalogManager({
         </div>
       )}
 
-      {/* PRODUCT EDITOR MODAL (Price, Photo Upload/URL, Category, Details) */}
-      {editingProduct && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Edit product"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-canvas/70 p-2.5 backdrop-blur-md sm:p-4"
-        >
-          <div className="liquid-glass-strong max-h-[90vh] w-[95%] max-w-lg overflow-y-auto rounded-2xl border border-line-strong p-5 shadow-2xl sm:w-full sm:p-6">
-            <div className="flex items-center justify-between border-b border-line-subtle pb-4">
-              <h3 className="text-base font-semibold text-ink-primary">
-                {editingProduct.id ? 'Update Product' : 'Add New Product'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setEditingProduct(null)}
-                aria-label="Close product editor"
-                className="focus-ring flex h-8 w-8 items-center justify-center rounded-lg border border-line-subtle bg-elevated text-ink-secondary hover:text-ink-primary"
-              >
-                <X className="h-4 w-4" strokeWidth={1.8} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveProduct} className="mt-5 space-y-4">
-              {/* Product Photo Preview + Upload / URL Controls */}
-              <div className="space-y-2">
-                <span className="block text-xs font-medium text-ink-secondary">
-                  Product Photo
-                </span>
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                  <div className="h-24 w-32 shrink-0 overflow-hidden rounded-xl border border-line-strong bg-elevated">
-                    <ProductArtwork
-                      image={editingProduct.image}
-                      visualKey={
-                        resolveProductMerchandising(editingProduct, 0).visualKey
-                      }
-                      alt={editingProduct.nameEn || 'Preview'}
-                    />
-                  </div>
-
-                  <div className="flex-1 space-y-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <label className="focus-ring inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-line-strong bg-elevated px-3 py-2 text-xs font-medium text-ink-primary transition-colors hover:border-accent hover:text-accent">
-                        {uploadingPhoto ? (
-                          <Loader2
-                            className="h-3.5 w-3.5 animate-spin"
-                            strokeWidth={1.8}
-                          />
-                        ) : (
-                          <Upload className="h-3.5 w-3.5" strokeWidth={1.8} />
-                        )}
-                        <span>
-                          {uploadingPhoto ? 'Uploading...' : 'Upload Photo'}
-                        </span>
-                        <input
-                          type="file"
-                          accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
-                          onChange={handlePhotoFileUpload}
-                          disabled={uploadingPhoto}
-                          className="sr-only"
-                        />
-                      </label>
-
-                      {editingProduct.image && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setEditingProduct((prev) => ({
-                              ...prev,
-                              image: '',
-                            }))
-                          }
-                          className="focus-ring rounded-xl border border-line-subtle bg-surface px-2.5 py-2 text-xs text-ink-muted hover:text-ink-primary"
-                        >
-                          Clear Photo
-                        </button>
-                      )}
-                    </div>
-
-                    <input
-                      type="text"
-                      value={editingProduct.image}
-                      onChange={(e) =>
-                        setEditingProduct((prev) => ({
-                          ...prev,
-                          image: e.target.value,
-                        }))
-                      }
-                      placeholder="Or paste image URL (https://... or /uploads/...)"
-                      className="focus-ring h-9 w-full rounded-xl border border-line-subtle bg-elevated/80 px-3 text-xs text-ink-primary placeholder:text-ink-muted"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Price & Category Row */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="prod-price"
-                    className="block text-xs font-medium text-ink-secondary"
-                  >
-                    Price (DZD) *
-                  </label>
-                  <input
-                    id="prod-price"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    required
-                    value={editingProduct.price}
-                    onChange={(e) =>
-                      setEditingProduct((prev) => ({
-                        ...prev,
-                        price: e.target.value,
-                      }))
-                    }
-                    className="focus-ring num-tabular h-10 w-full rounded-xl border border-line-subtle bg-elevated/80 px-3.5 text-xs font-semibold text-ink-primary"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="prod-category"
-                    className="block text-xs font-medium text-ink-secondary"
-                  >
-                    Category *
-                  </label>
-                  <select
-                    id="prod-category"
-                    required
-                    value={editingProduct.categoryId}
-                    onChange={(e) =>
-                      setEditingProduct((prev) => ({
-                        ...prev,
-                        categoryId: e.target.value,
-                      }))
-                    }
-                    className="focus-ring h-10 w-full rounded-xl border border-line-subtle bg-elevated px-3 text-xs text-ink-primary"
-                  >
-                    {categories.map((cat) => (
-                      <option key={cat.id} value={cat.id}>
-                        {cat.nameEn}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {/* Product Name & Stock */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <div className="space-y-1.5 sm:col-span-2">
-                  <label
-                    htmlFor="prod-name"
-                    className="block text-xs font-medium text-ink-secondary"
-                  >
-                    Product Name *
-                  </label>
-                  <input
-                    id="prod-name"
-                    type="text"
-                    required
-                    value={editingProduct.nameEn}
-                    onChange={(e) =>
-                      setEditingProduct((prev) => ({
-                        ...prev,
-                        nameEn: e.target.value,
-                      }))
-                    }
-                    placeholder="Product title"
-                    className="focus-ring h-10 w-full rounded-xl border border-line-subtle bg-elevated/80 px-3.5 text-xs text-ink-primary"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="prod-qty"
-                    className="block text-xs font-medium text-ink-secondary"
-                  >
-                    Stock Qty
-                  </label>
-                  <input
-                    id="prod-qty"
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={editingProduct.quantity}
-                    onChange={(e) =>
-                      setEditingProduct((prev) => ({
-                        ...prev,
-                        quantity: e.target.value,
-                      }))
-                    }
-                    className="focus-ring num-tabular h-10 w-full rounded-xl border border-line-subtle bg-elevated/80 px-3.5 text-xs text-ink-primary"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="prod-desc"
-                  className="block text-xs font-medium text-ink-secondary"
-                >
-                  Description
-                </label>
-                <textarea
-                  id="prod-desc"
-                  rows={3}
-                  value={editingProduct.descriptionEn}
-                  onChange={(e) =>
-                    setEditingProduct((prev) => ({
-                      ...prev,
-                      descriptionEn: e.target.value,
-                    }))
-                  }
-                  className="focus-ring w-full rounded-xl border border-line-subtle bg-elevated/80 p-3 text-xs text-ink-primary"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2.5 border-t border-line-subtle pt-4">
-                <button
-                  type="button"
-                  onClick={() => setEditingProduct(null)}
-                  className="focus-ring rounded-xl border border-line-subtle bg-elevated px-4 py-2.5 text-xs font-medium text-ink-secondary hover:text-ink-primary"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingProduct}
-                  className="focus-ring inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-xs font-semibold text-accent-fg shadow-sm transition-colors hover:bg-accent-hover disabled:opacity-60"
-                >
-                  {savingProduct ? (
-                    <Loader2
-                      className="h-3.5 w-3.5 animate-spin"
-                      strokeWidth={1.9}
-                    />
-                  ) : (
-                    <Check className="h-3.5 w-3.5" strokeWidth={2} />
-                  )}
-                  <span>Save Changes</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {/* 2-Column Professional Add/Edit Product Modal with Live Preview */}
+      <ProductEditorModal
+        product={editingProduct}
+        categories={categories}
+        currency={currency}
+        saving={savingProduct}
+        uploadingPhoto={uploadingPhoto}
+        onChange={setEditingProduct}
+        onUploadPhoto={handlePhotoFileUpload}
+        onSubmit={handleSaveProduct}
+        onClose={() => setEditingProduct(null)}
+      />
     </div>
   );
 }

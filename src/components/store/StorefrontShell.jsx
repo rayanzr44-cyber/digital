@@ -94,6 +94,9 @@ function StorefrontContent({
     const normalizedQuery = searchQuery.trim().toLowerCase();
 
     const matching = products.filter((product) => {
+      if (product.isActive === false) {
+        return false;
+      }
       if (activeCategory !== 'all' && product.categoryId !== activeCategory) {
         return false;
       }
