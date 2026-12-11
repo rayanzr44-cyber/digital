@@ -343,46 +343,48 @@ export default function SellerOrdersManager({
       )}
 
       {/* Filter Bar + Live Polling Indicator */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="liquid-glass inline-flex flex-wrap items-center gap-1 rounded-2xl p-1.5">
-          {[
-            { key: 'PENDING', label: 'Incoming', count: counts.pending },
-            { key: 'ACCEPTED', label: 'Active Chats', count: counts.accepted },
-            { key: 'COMPLETED', label: 'Completed', count: counts.completed },
-            { key: 'ALL', label: 'All Orders', count: counts.all },
-          ].map((tab) => {
-            const active = filter === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => setFilter(tab.key)}
-                className={cn(
-                  'focus-ring inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium transition-all duration-200',
-                  active
-                    ? 'bg-accent text-accent-fg shadow-sm'
-                    : 'text-ink-secondary hover:bg-elevated hover:text-ink-primary'
-                )}
-              >
-                <span>{tab.label}</span>
-                <span
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="w-full overflow-x-auto no-scrollbar sm:w-auto">
+          <div className="liquid-glass inline-flex min-w-max items-center gap-1 rounded-2xl p-1.5">
+            {[
+              { key: 'PENDING', label: 'Incoming', count: counts.pending },
+              { key: 'ACCEPTED', label: 'Active Chats', count: counts.accepted },
+              { key: 'COMPLETED', label: 'Completed', count: counts.completed },
+              { key: 'ALL', label: 'All Orders', count: counts.all },
+            ].map((tab) => {
+              const active = filter === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setFilter(tab.key)}
                   className={cn(
-                    'num-tabular inline-flex h-4 min-w-[1.1rem] items-center justify-center rounded-full px-1 text-[10px] font-semibold',
+                    'focus-ring inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium transition-all duration-200 sm:min-h-[34px]',
                     active
-                      ? 'bg-navy text-[#F8F7F4]'
-                      : tab.key === 'PENDING' && tab.count > 0
-                        ? 'bg-accent text-accent-fg'
-                        : 'bg-elevated text-ink-muted'
+                      ? 'bg-accent text-accent-fg shadow-sm'
+                      : 'text-ink-secondary hover:bg-elevated hover:text-ink-primary'
                   )}
                 >
-                  {tab.count}
-                </span>
-              </button>
-            );
-          })}
+                  <span>{tab.label}</span>
+                  <span
+                    className={cn(
+                      'num-tabular inline-flex h-4 min-w-[1.1rem] items-center justify-center rounded-full px-1 text-[10px] font-semibold',
+                      active
+                        ? 'bg-navy text-[#F8F7F4]'
+                        : tab.key === 'PENDING' && tab.count > 0
+                          ? 'bg-accent text-accent-fg'
+                          : 'bg-elevated text-ink-muted'
+                    )}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-2 sm:justify-end">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-line-subtle bg-elevated/60 px-3 py-1.5 text-[11px] text-ink-secondary">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
             <span>Auto-sync 5s</span>
@@ -391,7 +393,7 @@ export default function SellerOrdersManager({
           <button
             type="button"
             onClick={() => fetchOrders(false)}
-            className="focus-ring liquid-glass inline-flex h-8 items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-ink-secondary transition-colors hover:border-line-strong hover:text-ink-primary"
+            className="focus-ring liquid-glass inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-medium text-ink-secondary transition-colors hover:border-line-strong hover:text-ink-primary sm:min-h-[34px]"
           >
             <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.8} />
             <span>Refresh</span>
@@ -404,7 +406,7 @@ export default function SellerOrdersManager({
         {/* Orders List */}
         <div
           className={cn(
-            'space-y-3 lg:col-span-5',
+            'min-w-0 space-y-3 lg:col-span-5',
             selectedOrderId ? 'hidden lg:block' : 'block'
           )}
         >
@@ -523,7 +525,7 @@ export default function SellerOrdersManager({
                           type="button"
                           disabled={Boolean(acceptingId)}
                           onClick={() => handleAcceptOrder(order.id)}
-                          className="focus-ring inline-flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-xs font-semibold text-accent-fg shadow-sm transition-all duration-200 hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
+                          className="focus-ring inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-xs font-semibold text-accent-fg shadow-sm transition-all duration-200 hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           {isAccepting ? (
                             <>
@@ -542,7 +544,7 @@ export default function SellerOrdersManager({
                           type="button"
                           onClick={() => setSelectedOrderId(order.id)}
                           className={cn(
-                            'focus-ring inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors duration-200',
+                            'focus-ring inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors duration-200',
                             isSelected
                               ? 'border border-accent-border bg-accent-soft text-accent'
                               : 'border border-line-strong bg-elevated text-ink-primary hover:border-accent-border hover:text-accent'
@@ -572,7 +574,7 @@ export default function SellerOrdersManager({
         {/* Seller Chat Workspace */}
         <div
           className={cn(
-            'lg:col-span-7',
+            'min-w-0 lg:col-span-7',
             selectedOrderId ? 'block' : 'hidden lg:block'
           )}
         >

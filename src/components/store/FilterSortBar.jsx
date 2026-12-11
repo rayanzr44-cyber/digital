@@ -73,20 +73,22 @@ export default function FilterSortBar({
         )}
       </div>
 
-      <div ref={dropdownRef} className="relative">
+      <div ref={dropdownRef} className="relative w-full sm:w-auto">
         <button
           type="button"
           onClick={() => setDropdownOpen((prev) => !prev)}
           aria-haspopup="listbox"
           aria-expanded={dropdownOpen}
-          className="focus-ring liquid-glass inline-flex h-10 items-center gap-2.5 rounded-xl px-3.5 text-xs font-semibold text-ink-primary transition-all duration-200 ease-executive hover:border-line-strong"
+          className="focus-ring liquid-glass inline-flex min-h-[44px] w-full items-center justify-between gap-2.5 rounded-xl px-3.5 text-xs font-semibold text-ink-primary transition-all duration-200 ease-executive hover:border-line-strong sm:min-h-[40px] sm:w-auto sm:justify-start"
         >
-          <ArrowUpDown
-            className="h-3.5 w-3.5 text-accent"
-            strokeWidth={1.85}
-          />
-          <span className="text-ink-muted">{t.catalog.sortLabel}</span>
-          <span>{currentSortLabel}</span>
+          <span className="inline-flex items-center gap-2">
+            <ArrowUpDown
+              className="h-3.5 w-3.5 text-accent"
+              strokeWidth={1.85}
+            />
+            <span className="text-ink-muted">{t.catalog.sortLabel}</span>
+            <span>{currentSortLabel}</span>
+          </span>
           <ChevronDown
             className={cn(
               'h-3.5 w-3.5 text-ink-muted transition-transform duration-200',
@@ -100,7 +102,7 @@ export default function FilterSortBar({
           <ul
             role="listbox"
             aria-label={t.catalog.sortAria}
-            className="liquid-glass-strong absolute end-0 z-30 mt-2 w-56 origin-top-right rounded-2xl border border-line-strong p-1.5 shadow-2xl transition-all duration-200"
+            className="liquid-glass-strong absolute end-0 z-30 mt-2 w-full min-w-[14rem] max-w-[calc(100vw-2rem)] rounded-2xl border border-line-strong p-1.5 shadow-2xl transition-all duration-200 sm:w-56"
           >
             {sortOptions.map((opt) => {
               const active = sortBy === opt.value;

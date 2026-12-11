@@ -376,7 +376,7 @@ export default function StaffRoleManager({ currentUser }) {
         </form>
 
         {/* Active Accounts & Role Assignment Directory */}
-        <div className="space-y-4 lg:col-span-8">
+        <div className="min-w-0 space-y-4 lg:col-span-8">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Users className="h-4 w-4 text-accent" strokeWidth={1.8} />
@@ -411,9 +411,9 @@ export default function StaffRoleManager({ currentUser }) {
                     className="liquid-card rounded-2xl p-4"
                   >
                     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                      <div>
-                        <div className="flex items-center gap-2.5">
-                          <span className="text-sm font-semibold text-ink-primary">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="truncate text-sm font-semibold text-ink-primary">
                             {staff.name}
                           </span>
                           <span
@@ -427,13 +427,13 @@ export default function StaffRoleManager({ currentUser }) {
                             {ROLE_LABELS[staff.role] || staff.role}
                           </span>
                         </div>
-                        <p className="mt-0.5 text-xs text-ink-muted">
+                        <p className="mt-0.5 break-all text-xs text-ink-muted">
                           {staff.email}
                         </p>
                       </div>
 
                       {isOwnerAccount ? (
-                        <div className="inline-flex items-center gap-1.5 rounded-xl border border-line-subtle bg-elevated/60 px-3 py-1.5 text-[11px] font-medium text-ink-secondary">
+                        <div className="inline-flex self-start items-center gap-1.5 rounded-xl border border-line-subtle bg-elevated/60 px-3 py-1.5 text-[11px] font-medium text-ink-secondary sm:self-auto">
                           <Shield className="h-3.5 w-3.5 text-accent" strokeWidth={1.8} />
                           <span>Full Owner Access</span>
                         </div>
@@ -446,7 +446,7 @@ export default function StaffRoleManager({ currentUser }) {
                             onChange={(e) =>
                               handleChangeEmployeeRole(staff.id, e.target.value)
                             }
-                            className="focus-ring h-9 rounded-xl border border-line-strong bg-elevated px-3 text-xs font-medium text-ink-primary"
+                            className="focus-ring min-h-[44px] flex-1 rounded-xl border border-line-strong bg-elevated px-3 text-xs font-medium text-ink-primary sm:min-h-[36px] sm:flex-none"
                           >
                             {ASSIGNABLE_ROLES.map((roleKey) => (
                               <option key={roleKey} value={roleKey}>
@@ -462,7 +462,7 @@ export default function StaffRoleManager({ currentUser }) {
                               setNewPassword('');
                             }}
                             title="Reset password"
-                            className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border border-line-subtle bg-elevated/70 px-3 text-xs text-ink-secondary hover:border-line-strong hover:text-ink-primary"
+                            className="focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-line-subtle bg-elevated/70 px-3 text-xs text-ink-secondary hover:border-line-strong hover:text-ink-primary sm:min-h-[36px]"
                           >
                             <KeyRound className="h-3.5 w-3.5" strokeWidth={1.8} />
                             <span>Password</span>
@@ -472,7 +472,7 @@ export default function StaffRoleManager({ currentUser }) {
                             type="button"
                             onClick={() => handleDeleteEmployee(staff)}
                             aria-label={`Delete ${staff.name}`}
-                            className="focus-ring flex h-9 w-9 items-center justify-center rounded-xl border border-line-subtle bg-elevated/70 text-ink-muted hover:border-line-strong hover:text-ink-primary"
+                            className="focus-ring flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-line-subtle bg-elevated/70 text-ink-muted hover:border-line-strong hover:text-ink-primary sm:min-h-[36px] sm:min-w-[36px]"
                           >
                             <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />
                           </button>
@@ -526,7 +526,8 @@ export default function StaffRoleManager({ currentUser }) {
                 )}
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="w-full overflow-x-auto">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                 {ASSIGNABLE_ROLES.map((roleKey) => {
                   const activePerms = roleMatrix[roleKey] || [];
                   return (
@@ -578,6 +579,7 @@ export default function StaffRoleManager({ currentUser }) {
                     </div>
                   );
                 })}
+                </div>
               </div>
             </div>
           )}

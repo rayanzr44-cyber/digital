@@ -133,23 +133,30 @@ export default function CartDrawer({
         )}
       />
 
-      {/* Slide-Over Panel (Right in LTR, Left in RTL) */}
-      <aside
-        role="dialog"
-        aria-modal="true"
-        aria-label={t.cart.drawerAria}
+      {/* Responsive Container: Full-width centered modal (w-[95%] max-w-lg max-h-[90vh]) on mobile, Slide-Over Drawer on sm+ */}
+      <div
         className={cn(
-          'liquid-glass-strong fixed inset-y-0 end-0 flex w-full max-w-md flex-col border-s border-line-subtle shadow-2xl transition-transform duration-300 ease-executive',
-          isOpen
-            ? 'translate-x-0'
-            : isRtl
-              ? '-translate-x-full'
-              : 'translate-x-full'
+          'fixed inset-0 flex items-center justify-center p-2.5 sm:block sm:p-0',
+          isOpen ? 'pointer-events-auto' : 'pointer-events-none'
         )}
       >
+        <aside
+          role="dialog"
+          aria-modal="true"
+          aria-label={t.cart.drawerAria}
+          className={cn(
+            'liquid-glass-strong relative flex max-h-[90vh] w-[95%] max-w-lg flex-col overflow-hidden rounded-2xl border border-line-strong shadow-2xl transition-all duration-300 ease-executive sm:fixed sm:inset-y-0 sm:end-0 sm:h-full sm:max-h-none sm:w-full sm:max-w-md sm:rounded-none sm:border-0 sm:border-s sm:border-line-subtle',
+            isOpen
+              ? 'scale-100 opacity-100 sm:translate-x-0'
+              : cn(
+                  'scale-95 opacity-0 sm:scale-100 sm:opacity-100',
+                  isRtl ? 'sm:-translate-x-full' : 'sm:translate-x-full'
+                )
+          )}
+        >
         {/* Drawer Header */}
-        <div className="flex items-center justify-between border-b border-line-subtle px-6 py-4">
-          <div className="flex items-center gap-2.5">
+        <div className="flex shrink-0 items-center justify-between border-b border-line-subtle px-4 py-3.5 sm:px-6 sm:py-4">
+          <div className="flex min-w-0 items-center gap-2.5">
             {view === 'checkout' ? (
               <button
                 type="button"
@@ -158,7 +165,7 @@ export default function CartDrawer({
                   setView('cart');
                 }}
                 aria-label={t.cart.backToCartAria}
-                className="focus-ring flex h-8 w-8 items-center justify-center rounded-lg border border-line-subtle bg-elevated text-ink-secondary transition-colors duration-200 hover:text-ink-primary"
+                className="focus-ring flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line-subtle bg-elevated text-ink-secondary transition-colors duration-200 hover:text-ink-primary sm:h-8 sm:w-8 sm:rounded-lg"
               >
                 <ArrowLeft
                   className={cn('h-4 w-4', isRtl && 'rotate-180')}
@@ -166,12 +173,12 @@ export default function CartDrawer({
                 />
               </button>
             ) : (
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-line-strong bg-elevated text-ink-primary">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line-strong bg-elevated text-ink-primary sm:h-8 sm:w-8 sm:rounded-lg">
                 <ShoppingBag className="h-4 w-4" strokeWidth={1.8} />
               </span>
             )}
-            <div>
-              <h2 className="text-sm font-semibold tracking-tight text-ink-primary">
+            <div className="min-w-0">
+              <h2 className="truncate text-sm font-semibold tracking-tight text-ink-primary">
                 {view === 'checkout'
                   ? t.cart.titles.checkout
                   : t.cart.titles.cart}
@@ -190,14 +197,14 @@ export default function CartDrawer({
             type="button"
             onClick={closeCart}
             aria-label={t.cart.closeCartAria}
-            className="focus-ring flex h-8 w-8 items-center justify-center rounded-lg border border-line-subtle bg-elevated/70 text-ink-secondary transition-colors duration-200 hover:border-line-strong hover:text-ink-primary"
+            className="focus-ring flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line-subtle bg-elevated/70 text-ink-secondary transition-colors duration-200 hover:border-line-strong hover:text-ink-primary sm:h-8 sm:w-8 sm:rounded-lg"
           >
             <X className="h-4 w-4" strokeWidth={1.8} />
           </button>
         </div>
 
-        {/* Drawer Body */}
-        <div className="flex-1 overflow-y-auto px-6 py-5">
+        {/* Drawer Body (Vertically scrollable on mobile & desktop) */}
+        <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
           {view === 'checkout' ? (
             <form
               id="drawer-checkout-form"
@@ -231,7 +238,7 @@ export default function CartDrawer({
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
                   placeholder={t.cart.form.namePlaceholder}
-                  className="focus-ring h-10 w-full rounded-xl border border-line-subtle bg-elevated/80 px-3.5 text-xs text-ink-primary placeholder:text-ink-muted"
+                  className="focus-ring h-11 w-full rounded-xl border border-line-subtle bg-elevated/80 px-3.5 text-xs text-ink-primary placeholder:text-ink-muted sm:h-10"
                 />
               </div>
 
@@ -250,7 +257,7 @@ export default function CartDrawer({
                   value={customerPhone}
                   onChange={(e) => setCustomerPhone(e.target.value)}
                   placeholder={t.cart.form.phonePlaceholder}
-                  className="focus-ring num-tabular h-10 w-full rounded-xl border border-line-subtle bg-elevated/80 px-3.5 text-xs text-ink-primary placeholder:text-ink-muted"
+                  className="focus-ring num-tabular h-11 w-full rounded-xl border border-line-subtle bg-elevated/80 px-3.5 text-xs text-ink-primary placeholder:text-ink-muted sm:h-10"
                 />
               </div>
 
@@ -268,7 +275,7 @@ export default function CartDrawer({
                   value={customerEmail}
                   onChange={(e) => setCustomerEmail(e.target.value)}
                   placeholder={t.cart.form.emailPlaceholder}
-                  className="focus-ring h-10 w-full rounded-xl border border-line-subtle bg-elevated/80 px-3.5 text-xs text-ink-primary placeholder:text-ink-muted"
+                  className="focus-ring h-11 w-full rounded-xl border border-line-subtle bg-elevated/80 px-3.5 text-xs text-ink-primary placeholder:text-ink-muted sm:h-10"
                 />
               </div>
 
@@ -406,7 +413,7 @@ export default function CartDrawer({
 
         {/* Drawer Footer Summary & Order CTA */}
         {items.length > 0 && (
-          <div className="border-t border-line-subtle bg-surface/90 px-6 py-5 backdrop-blur-xl">
+          <div className="shrink-0 border-t border-line-subtle bg-surface/90 px-4 py-4 backdrop-blur-xl sm:px-6 sm:py-5">
             <div className="space-y-2 text-xs">
               <div className="flex items-center justify-between text-ink-secondary">
                 <span>{t.cart.subtotal}</span>
@@ -436,7 +443,7 @@ export default function CartDrawer({
                     setErrorMsg('');
                     setView('checkout');
                   }}
-                  className="focus-ring group flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3.5 text-xs font-semibold text-accent-fg shadow-sm transition-all duration-200 ease-executive hover:bg-accent-hover active:scale-[0.99]"
+                  className="focus-ring group flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3 text-xs font-semibold text-accent-fg shadow-sm transition-all duration-200 ease-executive hover:bg-accent-hover active:scale-[0.99]"
                 >
                   <span>{t.cart.proceedCheckout}</span>
                   <ArrowRight
@@ -453,14 +460,14 @@ export default function CartDrawer({
                   <button
                     type="button"
                     onClick={closeCart}
-                    className="focus-ring rounded-md px-1 py-0.5 text-[11px] text-ink-muted transition-colors hover:text-ink-primary"
+                    className="focus-ring min-h-[36px] rounded-md px-1.5 py-1 text-[11px] text-ink-muted transition-colors hover:text-ink-primary"
                   >
                     {t.cart.continueShopping}
                   </button>
                   <button
                     type="button"
                     onClick={clearCart}
-                    className="focus-ring rounded-md px-1 py-0.5 text-[11px] text-ink-muted transition-colors hover:text-ink-primary"
+                    className="focus-ring min-h-[36px] rounded-md px-1.5 py-1 text-[11px] text-ink-muted transition-colors hover:text-ink-primary"
                   >
                     {t.cart.clearCart}
                   </button>
@@ -471,7 +478,7 @@ export default function CartDrawer({
                 type="submit"
                 form="drawer-checkout-form"
                 disabled={submitting}
-                className="focus-ring mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3.5 text-xs font-semibold text-accent-fg shadow-sm transition-all duration-200 ease-executive hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-70"
+                className="focus-ring mt-4 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3 text-xs font-semibold text-accent-fg shadow-sm transition-all duration-200 ease-executive hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-70"
               >
                 {submitting ? (
                   <>
@@ -493,7 +500,8 @@ export default function CartDrawer({
             )}
           </div>
         )}
-      </aside>
+        </aside>
+      </div>
     </div>
   );
 }

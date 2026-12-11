@@ -44,7 +44,7 @@ export default function RootLayout({ children }) {
       lang="en"
       dir="ltr"
       data-theme="dark"
-      className="dark"
+      className="dark overflow-x-hidden"
       suppressHydrationWarning
     >
       <head>
@@ -60,7 +60,7 @@ export default function RootLayout({ children }) {
           rel="stylesheet"
         />
       </head>
-      <body className="min-h-screen bg-canvas font-sans text-ink-primary antialiased">
+      <body className="min-h-screen w-full overflow-x-hidden bg-canvas font-sans text-ink-primary antialiased">
         {children}
       </body>
     </html>

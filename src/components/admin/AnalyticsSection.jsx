@@ -156,7 +156,7 @@ export default function AnalyticsSection() {
       )}
 
       {/* KPI Summary Row */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {kpiCards.map(({ label, value, Icon, badge, caption }) => (
           <div
             key={label}
@@ -283,10 +283,12 @@ export default function AnalyticsSection() {
         {loading && !data ? (
           <div className="h-64 w-full rounded-xl skeleton-shimmer sm:h-72" />
         ) : (
-          <UserGrowthChart
-            series={data?.series || []}
-            metric={metric}
-          />
+          <div className="w-full overflow-x-auto">
+            <UserGrowthChart
+              series={data?.series || []}
+              metric={metric}
+            />
+          </div>
         )}
       </section>
     </div>

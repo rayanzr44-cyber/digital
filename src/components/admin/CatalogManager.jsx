@@ -333,7 +333,7 @@ export default function CatalogManager({
           <button
             type="button"
             onClick={openNewProductEditor}
-            className="focus-ring inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-xs font-semibold text-accent-fg shadow-sm transition-colors duration-200 hover:bg-accent-hover"
+            className="focus-ring inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-xs font-semibold text-accent-fg shadow-sm transition-colors duration-200 hover:bg-accent-hover sm:min-h-[40px] sm:w-auto"
           >
             <Plus className="h-4 w-4" strokeWidth={1.9} />
             <span>Add Product</span>
@@ -343,7 +343,7 @@ export default function CatalogManager({
 
       {/* PRODUCTS MANAGEMENT VIEW */}
       {subTab === 'products' ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {products.map((product, index) => {
             const meta = resolveProductMerchandising(product, index);
             return (
@@ -387,7 +387,7 @@ export default function CatalogManager({
                         <button
                           type="button"
                           onClick={() => openEditProductEditor(product)}
-                          className="focus-ring inline-flex items-center gap-1.5 rounded-xl border border-line-strong bg-elevated px-3 py-2 text-xs font-medium text-ink-primary transition-colors duration-200 hover:border-accent hover:text-accent"
+                          className="focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-line-strong bg-elevated px-3.5 py-2 text-xs font-medium text-ink-primary transition-colors duration-200 hover:border-accent hover:text-accent sm:min-h-[36px] sm:px-3"
                         >
                           <Pencil className="h-3.5 w-3.5" strokeWidth={1.8} />
                           <span>Edit</span>
@@ -396,7 +396,7 @@ export default function CatalogManager({
                           type="button"
                           onClick={() => handleDeleteProduct(product)}
                           aria-label={`Delete ${product.nameEn}`}
-                          className="focus-ring flex h-8 w-8 items-center justify-center rounded-xl border border-line-subtle bg-elevated/60 text-ink-muted transition-colors duration-200 hover:border-line-strong hover:text-ink-primary"
+                          className="focus-ring flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-line-subtle bg-elevated/60 text-ink-muted transition-colors duration-200 hover:border-line-strong hover:text-ink-primary sm:min-h-[36px] sm:min-w-[36px]"
                         >
                           <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />
                         </button>
@@ -520,9 +520,9 @@ export default function CatalogManager({
                       </div>
                     </div>
                   ) : (
-                    <div className="flex items-center justify-between gap-4">
-                      <div>
-                        <div className="flex items-center gap-2.5">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
                           <h4 className="text-sm font-semibold text-ink-primary">
                             {cat.nameEn}
                           </h4>
@@ -538,7 +538,7 @@ export default function CatalogManager({
                       </div>
 
                       {canManageCategories && (
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-2">
                           <button
                             type="button"
                             onClick={() => {
@@ -546,7 +546,7 @@ export default function CatalogManager({
                               setEditCategoryName(cat.nameEn || '');
                               setEditCategoryDesc(cat.descriptionEn || '');
                             }}
-                            className="focus-ring inline-flex items-center gap-1.5 rounded-xl border border-line-strong bg-elevated px-3 py-1.5 text-xs font-medium text-ink-primary hover:border-accent hover:text-accent"
+                            className="focus-ring inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-line-strong bg-elevated px-3 py-1.5 text-xs font-medium text-ink-primary hover:border-accent hover:text-accent sm:min-h-[36px] sm:flex-none"
                           >
                             <Pencil className="h-3.5 w-3.5" strokeWidth={1.8} />
                             <span>Rename</span>
@@ -555,7 +555,7 @@ export default function CatalogManager({
                             type="button"
                             onClick={() => handleDeleteCategory(cat)}
                             aria-label={`Delete ${cat.nameEn}`}
-                            className="focus-ring flex h-8 w-8 items-center justify-center rounded-xl border border-line-subtle bg-elevated/60 text-ink-muted hover:text-ink-primary"
+                            className="focus-ring flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-line-subtle bg-elevated/60 text-ink-muted hover:text-ink-primary sm:min-h-[36px] sm:min-w-[36px]"
                           >
                             <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />
                           </button>
@@ -576,9 +576,9 @@ export default function CatalogManager({
           role="dialog"
           aria-modal="true"
           aria-label="Edit product"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-canvas/70 p-4 backdrop-blur-md"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-canvas/70 p-2.5 backdrop-blur-md sm:p-4"
         >
-          <div className="liquid-glass-strong max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-line-strong p-6 shadow-2xl">
+          <div className="liquid-glass-strong max-h-[90vh] w-[95%] max-w-lg overflow-y-auto rounded-2xl border border-line-strong p-5 shadow-2xl sm:w-full sm:p-6">
             <div className="flex items-center justify-between border-b border-line-subtle pb-4">
               <h3 className="text-base font-semibold text-ink-primary">
                 {editingProduct.id ? 'Update Product' : 'Add New Product'}

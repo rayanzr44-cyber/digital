@@ -140,7 +140,7 @@ function StorefrontContent({
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-canvas text-ink-primary">
+    <div className="flex min-h-screen w-full flex-col overflow-x-clip bg-canvas text-ink-primary">
       <Navbar
         storeName={storeName}
         categories={categories}
@@ -164,16 +164,16 @@ function StorefrontContent({
         <section
           id="catalog"
           aria-labelledby="catalog-heading"
-          className="mx-auto max-w-7xl scroll-mt-20 px-4 py-10 sm:px-6 sm:py-12 lg:px-8"
+          className="mx-auto w-full max-w-7xl scroll-mt-20 px-4 py-8 sm:px-6 sm:py-12 lg:px-8"
         >
           <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div>
+            <div className="min-w-0">
               <span className="font-mono text-[11px] uppercase tracking-widest text-accent">
                 {t.catalog.eyebrow}
               </span>
               <h2
                 id="catalog-heading"
-                className="mt-1 text-2xl font-semibold tracking-tight text-ink-primary sm:text-3xl"
+                className="mt-1 text-2xl font-semibold tracking-tight text-ink-primary sm:text-3xl lg:text-4xl"
               >
                 {t.catalog.heading}
               </h2>
@@ -184,7 +184,7 @@ function StorefrontContent({
               onClick={refreshCatalog}
               disabled={loading}
               aria-label={t.catalog.syncInventoryAria}
-              className="focus-ring liquid-glass inline-flex items-center gap-2 self-start rounded-xl px-3.5 py-2 text-xs font-medium text-ink-secondary transition-colors duration-200 hover:border-line-strong hover:text-ink-primary sm:self-auto"
+              className="focus-ring liquid-glass inline-flex min-h-[44px] items-center gap-2 self-start rounded-xl px-4 py-2 text-xs font-medium text-ink-secondary transition-colors duration-200 hover:border-line-strong hover:text-ink-primary sm:min-h-[38px] sm:self-auto"
             >
               <RefreshCw
                 className={cn(

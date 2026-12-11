@@ -105,9 +105,9 @@ export default function ProductCard({
           </p>
         </div>
 
-        {/* Bold Tabular Pricing + Clean "Add to Cart" Action */}
-        <div className="mt-5 flex items-end justify-between gap-3 border-t border-line-subtle pt-4">
-          <div className="flex flex-col">
+        {/* Bold Tabular Pricing + Clean "Add to Cart" Action (44px min tap target on mobile) */}
+        <div className="mt-5 flex flex-wrap items-end justify-between gap-3 border-t border-line-subtle pt-4">
+          <div className="flex min-w-0 flex-col">
             <span className="text-[11px] text-ink-muted">
               {t.product.instantAccess}
             </span>
@@ -126,7 +126,7 @@ export default function ProductCard({
                 : `${t.product.addToCart}: ${productName}`
             }
             className={cn(
-              'focus-ring inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-medium transition-all duration-200 ease-executive',
+              'focus-ring inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-medium transition-all duration-200 ease-executive sm:min-h-[40px] sm:px-3.5',
               !inStock
                 ? 'cursor-not-allowed border border-line-subtle bg-elevated text-ink-muted opacity-60'
                 : justAdded

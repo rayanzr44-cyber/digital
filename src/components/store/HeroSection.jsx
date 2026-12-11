@@ -226,7 +226,7 @@ export default function HeroSection({
                 aria-selected={selected}
                 onClick={() => onSelectCategory?.(item.id)}
                 className={cn(
-                  'focus-ring group relative z-10 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors duration-200',
+                  'focus-ring group relative z-10 inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors duration-200 sm:h-8 sm:min-h-0',
                   selected
                     ? 'text-accent-fg'
                     : 'text-ink-secondary hover:text-ink-primary'

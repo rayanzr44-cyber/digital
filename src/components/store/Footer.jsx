@@ -37,8 +37,8 @@ export default function Footer({
   };
 
   return (
-    <footer className="border-t border-line-subtle bg-surface/60">
-      <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+    <footer className="w-full border-t border-line-subtle bg-surface/60">
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
         {/* Structured 4-Column Layout */}
         <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-12">
           {/* Column 1: Brand & WhatsApp Fulfillment Statement */}
@@ -141,18 +141,18 @@ export default function Footer({
               {t.footer.dealsDescription}
             </p>
 
-            <form onSubmit={handleSubscribe} className="mt-4 flex gap-2">
+            <form onSubmit={handleSubscribe} className="mt-4 flex flex-col gap-2 sm:flex-row">
               <input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder={t.footer.emailPlaceholder}
                 aria-label={t.footer.emailAria}
-                className="focus-ring h-10 flex-1 rounded-xl border border-line-subtle bg-elevated/80 px-3.5 text-xs text-ink-primary placeholder:text-ink-muted"
+                className="focus-ring min-h-[44px] w-full flex-1 rounded-xl border border-line-subtle bg-elevated/80 px-3.5 text-xs text-ink-primary placeholder:text-ink-muted sm:min-h-[40px]"
               />
               <button
                 type="submit"
-                className="focus-ring inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-line-strong bg-elevated px-4 text-xs font-medium text-ink-primary transition-all duration-200 hover:border-accent hover:bg-accent hover:text-accent-fg"
+                className="focus-ring inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-1.5 rounded-xl border border-line-strong bg-elevated px-4 text-xs font-medium text-ink-primary transition-all duration-200 hover:border-accent hover:bg-accent hover:text-accent-fg sm:min-h-[40px] sm:w-auto"
               >
                 {subscribed ? (
                   <>

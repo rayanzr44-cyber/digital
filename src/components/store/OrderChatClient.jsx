@@ -174,14 +174,14 @@ function OrderChatWorkspace({ orderId }) {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-canvas text-ink-primary">
+    <div className="flex min-h-screen w-full flex-col overflow-x-clip bg-canvas text-ink-primary">
       {/* Sticky Glassmorphic Header */}
       <header className="liquid-glass-strong sticky top-0 z-40 border-b border-line-subtle">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:gap-3 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <Link
               href="/"
-              className="focus-ring flex items-center gap-2.5 rounded-xl py-1"
+              className="focus-ring flex shrink-0 items-center gap-2 rounded-xl py-1"
             >
               <img
                 src="/star-services-logo.webp"
@@ -202,17 +202,17 @@ function OrderChatWorkspace({ orderId }) {
 
             <Link
               href="/"
-              className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border border-line-subtle bg-elevated/60 px-3 text-xs font-medium text-ink-secondary transition-colors duration-200 hover:border-line-strong hover:text-ink-primary"
+              className="focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-line-subtle bg-elevated/60 px-3 text-xs font-medium text-ink-secondary transition-colors duration-200 hover:border-line-strong hover:text-ink-primary sm:min-h-[38px]"
             >
               <ArrowLeft
-                className={cn('h-3.5 w-3.5', isRtl && 'rotate-180')}
+                className={cn('h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5', isRtl && 'rotate-180')}
                 strokeWidth={1.8}
               />
-              <span>{t.orderChat.backToStore}</span>
+              <span className="hidden xs:inline sm:inline">{t.orderChat.backToStore}</span>
             </Link>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {/* Compact AR/EN/FR Pills */}
             <div className="inline-flex items-center gap-0.5 rounded-xl border border-line-subtle bg-elevated/60 p-1">
               <Globe
@@ -225,7 +225,7 @@ function OrderChatWorkspace({ orderId }) {
                   type="button"
                   onClick={() => setLocale(opt.code)}
                   className={cn(
-                    'focus-ring rounded-lg px-2 py-1 font-mono text-[10px] font-semibold uppercase transition-colors duration-150',
+                    'focus-ring min-h-[34px] min-w-[30px] rounded-lg px-2 py-1 font-mono text-[10px] font-semibold uppercase transition-colors duration-150 sm:min-h-[28px]',
                     locale === opt.code
                       ? 'bg-accent text-accent-fg'
                       : 'text-ink-secondary hover:text-ink-primary'
@@ -242,7 +242,7 @@ function OrderChatWorkspace({ orderId }) {
               aria-label={
                 theme === 'dark' ? t.nav.switchToLight : t.nav.switchToDark
               }
-              className="focus-ring flex h-9 w-9 items-center justify-center rounded-xl border border-line-subtle bg-elevated/60 text-ink-secondary transition-colors duration-200 hover:border-line-strong hover:text-ink-primary"
+              className="focus-ring flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-line-subtle bg-elevated/60 text-ink-secondary transition-colors duration-200 hover:border-line-strong hover:text-ink-primary sm:min-h-[38px] sm:min-w-[38px]"
             >
               {theme === 'dark' ? (
                 <Sun className="h-4 w-4" strokeWidth={1.8} />
@@ -384,7 +384,7 @@ function OrderChatWorkspace({ orderId }) {
                     href={`/api/orders/${order.id}/receipt?download=1`}
                     target="_blank"
                     rel="noreferrer"
-                    className="focus-ring flex w-full items-center justify-center gap-2 rounded-xl border border-line-strong bg-elevated/80 px-4 py-2.5 text-xs font-medium text-ink-primary transition-colors duration-200 hover:border-accent-border hover:text-accent"
+                    className="focus-ring flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-line-strong bg-elevated/80 px-4 py-2.5 text-xs font-medium text-ink-primary transition-colors duration-200 hover:border-accent-border hover:text-accent"
                   >
                     <FileDown className="h-4 w-4" strokeWidth={1.8} />
                     <span>{t.orderChat.downloadReceipt}</span>
@@ -399,7 +399,7 @@ function OrderChatWorkspace({ orderId }) {
             </aside>
 
             {/* Right Column: Waiting Screen / Live Chat / Read-Only Completed Chat */}
-            <section className="liquid-card flex min-h-[540px] flex-col overflow-hidden rounded-3xl lg:col-span-8">
+            <section className="liquid-card flex min-h-[460px] min-w-0 flex-col overflow-hidden rounded-3xl sm:min-h-[540px] lg:col-span-8">
               {/* Chat Header */}
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-subtle bg-elevated/50 px-5 py-4">
                 <div className="flex items-center gap-3">

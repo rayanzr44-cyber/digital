@@ -109,9 +109,9 @@ export default function Navbar({
   const handleCategoryJump = (categoryId) => {
     onSelectCategory?.(categoryId);
     setMobileMenuOpen(false);
-    const heroEl = document.getElementById('top');
-    if (heroEl) {
-      heroEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const catalogEl = document.getElementById('catalog');
+    if (catalogEl) {
+      catalogEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
 
@@ -135,34 +135,34 @@ export default function Navbar({
           : 'border-b border-line-subtle bg-canvas/75 backdrop-blur-xl'
       )}
     >
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-        {/* Brand Logo */}
-        <div className="flex items-center gap-6 lg:gap-8">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:gap-3 sm:px-6 lg:px-8">
+        {/* Brand Logo + Desktop Category Pills */}
+        <div className="flex min-w-0 items-center gap-4 lg:gap-7">
           <a
             href="#top"
-            className="focus-ring group flex items-center gap-2.5 rounded-xl py-1"
+            className="focus-ring group flex min-w-0 items-center gap-2.5 rounded-xl py-1"
           >
             <img
               src="/star-services-logo.webp"
               alt={t.brand.logoAlt}
               width={40}
               height={40}
-              className="h-10 w-10 shrink-0 rounded-full object-cover shadow-sm ring-1 ring-line-strong transition-all duration-200 group-hover:scale-105 group-hover:ring-accent"
+              className="h-9 w-9 shrink-0 rounded-full object-cover shadow-sm ring-1 ring-line-strong transition-all duration-200 group-hover:scale-105 group-hover:ring-accent sm:h-10 sm:w-10"
             />
-            <div className="flex flex-col">
-              <span className="text-sm font-semibold tracking-tight text-ink-primary">
+            <div className="flex min-w-0 flex-col">
+              <span className="truncate text-sm font-semibold tracking-tight text-ink-primary">
                 {storeName}
               </span>
-              <span className="font-mono text-[10px] uppercase tracking-widest text-ink-muted">
+              <span className="truncate font-mono text-[9px] uppercase tracking-widest text-ink-muted sm:text-[10px]">
                 {t.brand.subtitle}
               </span>
             </div>
           </a>
 
-          {/* Category Links (Desktop) */}
+          {/* Category Links (Desktop & Laptop) */}
           <nav
             aria-label={t.nav.categoriesAria}
-            className="hidden items-center gap-1 rounded-full border border-line-subtle bg-elevated/60 p-1 md:flex"
+            className="hidden items-center gap-1 rounded-full border border-line-subtle bg-elevated/60 p-1 lg:flex"
           >
             {navCategories.map((cat) => {
               const isActive = activeCategory === cat.id;
@@ -172,7 +172,7 @@ export default function Navbar({
                   type="button"
                   onClick={() => handleCategoryJump(cat.id)}
                   className={cn(
-                    'focus-ring relative rounded-full px-3.5 py-1.5 text-xs font-medium transition-all duration-200 ease-executive',
+                    'focus-ring relative whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-all duration-200 ease-executive',
                     isActive
                       ? 'bg-surface text-ink-primary shadow-sm ring-1 ring-line-strong'
                       : 'text-ink-secondary hover:text-ink-primary'
@@ -185,12 +185,15 @@ export default function Navbar({
           </nav>
         </div>
 
-        {/* Right Controls: Search + Language Switcher + Admin + Theme + Cart */}
-        <div className="flex items-center gap-2">
-          {/* Expandable Search Bar */}
-          <div ref={searchContainerRef} className="relative flex items-center">
+        {/* Right Controls: Clean Horizontal on Desktop/Tablet, Ultra-Compact on Mobile (320px+) */}
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {/* Expandable Search Bar (Tablet & Desktop; Mobile uses drawer search) */}
+          <div
+            ref={searchContainerRef}
+            className="relative hidden items-center md:flex"
+          >
             {searchExpanded ? (
-              <div className="flex h-10 w-44 items-center gap-2 rounded-xl border border-accent-border bg-elevated/90 px-3 shadow-sm transition-all duration-300 ease-executive sm:w-60 lg:w-64">
+              <div className="flex h-10 w-52 items-center gap-2 rounded-xl border border-accent-border bg-elevated/90 px-3 shadow-sm transition-all duration-300 ease-executive lg:w-64">
                 <Search
                   className="h-4 w-4 shrink-0 text-accent"
                   strokeWidth={1.8}
@@ -224,7 +227,7 @@ export default function Navbar({
                     }
                   }}
                   aria-label={t.nav.clearSearchAria}
-                  className="focus-ring flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-ink-muted transition-colors duration-200 hover:bg-surface hover:text-ink-primary"
+                  className="focus-ring flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-muted transition-colors duration-200 hover:bg-surface hover:text-ink-primary"
                 >
                   <X className="h-3.5 w-3.5" strokeWidth={1.8} />
                 </button>
@@ -237,7 +240,7 @@ export default function Navbar({
                 className="focus-ring flex h-10 items-center gap-2 rounded-xl border border-line-subtle bg-elevated/60 px-3 text-xs text-ink-secondary transition-all duration-200 ease-executive hover:border-line-strong hover:bg-elevated hover:text-ink-primary"
               >
                 <Search className="h-4 w-4" strokeWidth={1.8} />
-                <span className="hidden sm:inline">{t.nav.search}</span>
+                <span className="hidden lg:inline">{t.nav.search}</span>
                 <kbd className="hidden items-center gap-0.5 rounded-md border border-line-subtle bg-surface px-1.5 py-0.5 font-mono text-[10px] text-ink-muted xl:inline-flex">
                   <Command className="h-2.5 w-2.5" strokeWidth={1.8} />
                   <span>K</span>
@@ -246,8 +249,8 @@ export default function Navbar({
             )}
           </div>
 
-          {/* Sleek Accessible Language Switcher (AR / EN / FR) */}
-          <div ref={langMenuRef} className="relative">
+          {/* Language Switcher Dropdown (Tablet & Desktop; Mobile has full-width switcher in drawer) */}
+          <div ref={langMenuRef} className="relative hidden sm:block">
             <button
               type="button"
               onClick={() => setLangMenuOpen((prev) => !prev)}
@@ -263,10 +266,7 @@ export default function Navbar({
               )}
             >
               <Globe
-                className={cn(
-                  'h-4 w-4 shrink-0 transition-colors duration-200',
-                  langMenuOpen ? 'text-accent' : 'text-accent'
-                )}
+                className="h-4 w-4 shrink-0 text-accent"
                 strokeWidth={1.8}
               />
               <span className="font-mono text-[11px] uppercase tracking-wider">
@@ -274,7 +274,7 @@ export default function Navbar({
               </span>
               <ChevronDown
                 className={cn(
-                  'hidden h-3 w-3 transition-transform duration-200 sm:block',
+                  'h-3 w-3 transition-transform duration-200',
                   langMenuOpen ? 'rotate-180 text-accent' : 'text-ink-muted'
                 )}
                 strokeWidth={2}
@@ -333,18 +333,18 @@ export default function Navbar({
             )}
           </div>
 
-          {/* Admin Panel Link */}
+          {/* Admin Panel Link (Desktop & Tablet) */}
           <Link
             href="/admin"
             aria-label={t.nav.adminTitle}
             title={t.nav.adminTitle}
-            className="focus-ring flex h-10 items-center gap-1.5 rounded-xl border border-line-subtle bg-elevated/60 px-3 text-xs font-medium text-ink-secondary transition-all duration-200 ease-executive hover:border-line-strong hover:bg-elevated hover:text-ink-primary"
+            className="focus-ring hidden h-10 items-center gap-1.5 rounded-xl border border-line-subtle bg-elevated/60 px-3 text-xs font-medium text-ink-secondary transition-all duration-200 ease-executive hover:border-line-strong hover:bg-elevated hover:text-ink-primary md:flex"
           >
             <Shield className="h-4 w-4" strokeWidth={1.8} />
-            <span className="hidden lg:inline">{t.nav.admin}</span>
+            <span className="hidden xl:inline">{t.nav.admin}</span>
           </Link>
 
-          {/* Theme Toggle */}
+          {/* Theme Toggle (Desktop & Tablet; Mobile has full toggle in drawer) */}
           <button
             type="button"
             onClick={toggleTheme}
@@ -354,7 +354,7 @@ export default function Navbar({
             title={
               theme === 'dark' ? t.nav.switchToLight : t.nav.switchToDark
             }
-            className="focus-ring flex h-10 w-10 items-center justify-center rounded-xl border border-line-subtle bg-elevated/60 text-ink-secondary transition-all duration-200 ease-executive hover:border-line-strong hover:bg-elevated hover:text-ink-primary"
+            className="focus-ring hidden h-10 w-10 items-center justify-center rounded-xl border border-line-subtle bg-elevated/60 text-ink-secondary transition-all duration-200 ease-executive hover:border-line-strong hover:bg-elevated hover:text-ink-primary sm:flex"
           >
             {theme === 'dark' ? (
               <Sun
@@ -369,12 +369,12 @@ export default function Navbar({
             )}
           </button>
 
-          {/* Cart Trigger with Minimal Tabular Numeric Badge */}
+          {/* Cart Trigger — Always Accessible (Min 44px Tap Target on Mobile) */}
           <button
             type="button"
             onClick={openCart}
             aria-label={`${t.nav.openCartAria}${hydrated && totalItems > 0 ? `, ${totalItems} ${t.nav.itemsUnit}` : ''}`}
-            className="focus-ring group relative flex h-10 items-center gap-2 rounded-xl border border-line-subtle bg-elevated/60 px-3 text-xs font-medium text-ink-primary transition-all duration-200 ease-executive hover:border-accent-border hover:bg-elevated"
+            className="focus-ring group relative flex min-h-[44px] items-center gap-2 rounded-xl border border-line-subtle bg-elevated/60 px-3 text-xs font-medium text-ink-primary transition-all duration-200 ease-executive hover:border-accent-border hover:bg-elevated sm:min-h-[40px]"
           >
             <ShoppingBag
               className="h-4 w-4 text-ink-secondary transition-colors duration-200 group-hover:text-accent"
@@ -393,53 +393,83 @@ export default function Navbar({
             </span>
           </button>
 
-          {/* Mobile Menu Trigger */}
+          {/* Mobile & Tablet Menu Trigger (Min 44px Tap Target) */}
           <button
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
             aria-expanded={mobileMenuOpen}
             aria-label={t.nav.toggleMenuAria}
-            className="focus-ring flex h-10 w-10 items-center justify-center rounded-xl border border-line-subtle bg-elevated/60 text-ink-secondary transition-colors duration-200 hover:text-ink-primary md:hidden"
+            className="focus-ring flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-line-subtle bg-elevated/60 text-ink-secondary transition-colors duration-200 hover:text-ink-primary lg:hidden"
           >
             {mobileMenuOpen ? (
-              <X className="h-4 w-4" strokeWidth={1.8} />
+              <X className="h-5 w-5" strokeWidth={1.8} />
             ) : (
-              <Menu className="h-4 w-4" strokeWidth={1.8} />
+              <Menu className="h-5 w-5" strokeWidth={1.8} />
             )}
           </button>
         </div>
       </div>
 
-      {/* Mobile Navigation Panel */}
+      {/* Collapsible Mobile & Tablet Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="space-y-3 border-t border-line-subtle bg-surface/95 px-4 py-3 backdrop-blur-xl md:hidden">
-          <div className="flex flex-wrap gap-2">
-            {navCategories.map((cat) => {
-              const isActive = activeCategory === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => handleCategoryJump(cat.id)}
-                  className={cn(
-                    'focus-ring rounded-full px-3.5 py-1.5 text-xs font-medium transition-all duration-200',
-                    isActive
-                      ? 'bg-accent text-accent-fg'
-                      : 'border border-line-subtle bg-elevated text-ink-secondary hover:text-ink-primary'
-                  )}
-                >
-                  {cat.label}
-                </button>
-              );
-            })}
+        <div className="max-h-[calc(100vh-4rem)] space-y-4 overflow-y-auto border-t border-line-subtle bg-surface/95 px-4 py-4 backdrop-blur-xl sm:px-6 lg:hidden">
+          {/* Mobile Search Bar */}
+          <div className="flex min-h-[44px] items-center gap-2.5 rounded-xl border border-line-strong bg-elevated/80 px-3.5 md:hidden">
+            <Search className="h-4 w-4 shrink-0 text-accent" strokeWidth={1.8} />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => onSearchChange?.(e.target.value)}
+              placeholder={t.nav.searchPlaceholder}
+              aria-label={t.nav.searchAria}
+              className="w-full bg-transparent text-xs text-ink-primary placeholder:text-ink-muted focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => onSearchChange?.('')}
+                aria-label={t.nav.clearSearchAria}
+                className="focus-ring flex h-7 w-7 items-center justify-center rounded-lg text-ink-muted hover:text-ink-primary"
+              >
+                <X className="h-3.5 w-3.5" strokeWidth={1.8} />
+              </button>
+            )}
           </div>
 
-          <div className="flex items-center justify-between border-t border-line-subtle pt-3">
+          {/* Categories */}
+          <div>
+            <span className="mb-2 block font-mono text-[10px] uppercase tracking-widest text-ink-muted">
+              {t.nav.categoriesAria}
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {navCategories.map((cat) => {
+                const isActive = activeCategory === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => handleCategoryJump(cat.id)}
+                    className={cn(
+                      'focus-ring min-h-[44px] rounded-xl px-4 py-2 text-xs font-medium transition-all duration-200',
+                      isActive
+                        ? 'bg-accent text-accent-fg shadow-sm'
+                        : 'border border-line-subtle bg-elevated text-ink-secondary hover:text-ink-primary'
+                    )}
+                  >
+                    {cat.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Language Switcher Row */}
+          <div className="flex flex-col gap-2 border-t border-line-subtle pt-3 sm:hidden">
             <span className="flex items-center gap-1.5 text-[11px] font-medium text-ink-muted">
               <Globe className="h-3.5 w-3.5 text-accent" strokeWidth={1.8} />
               <span>{t.nav.languageLabel}</span>
             </span>
-            <div className="inline-flex items-center gap-1 rounded-full border border-line-subtle bg-elevated p-0.5">
+            <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-line-subtle bg-elevated p-1">
               {LOCALE_OPTIONS.map((opt) => {
                 const isSelected = locale === opt.code;
                 return (
@@ -451,17 +481,50 @@ export default function Navbar({
                       setMobileMenuOpen(false);
                     }}
                     className={cn(
-                      'focus-ring rounded-full px-2.5 py-1 font-mono text-[11px] font-semibold transition-colors duration-150',
+                      'focus-ring flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors duration-150',
                       isSelected
-                        ? 'bg-accent text-accent-fg'
+                        ? 'bg-accent text-accent-fg shadow-sm'
                         : 'text-ink-secondary hover:text-ink-primary'
                     )}
                   >
-                    {opt.shortLabel}
+                    <span className="font-mono text-[10px] uppercase">
+                      {opt.shortLabel}
+                    </span>
+                    <span className="truncate">{opt.label}</span>
                   </button>
                 );
               })}
             </div>
+          </div>
+
+          {/* Quick Actions: Theme Toggle + Admin Link */}
+          <div className="grid grid-cols-2 gap-2 border-t border-line-subtle pt-3 md:hidden">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="focus-ring flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-line-subtle bg-elevated px-3 text-xs font-medium text-ink-primary transition-colors hover:border-line-strong"
+            >
+              {theme === 'dark' ? (
+                <>
+                  <Sun className="h-4 w-4 text-accent" strokeWidth={1.8} />
+                  <span className="truncate">{t.nav.switchToLight}</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="h-4 w-4 text-accent" strokeWidth={1.8} />
+                  <span className="truncate">{t.nav.switchToDark}</span>
+                </>
+              )}
+            </button>
+
+            <Link
+              href="/admin"
+              onClick={() => setMobileMenuOpen(false)}
+              className="focus-ring flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-line-subtle bg-elevated px-3 text-xs font-medium text-ink-primary transition-colors hover:border-line-strong"
+            >
+              <Shield className="h-4 w-4 text-accent" strokeWidth={1.8} />
+              <span>{t.nav.adminTitle}</span>
+            </Link>
           </div>
         </div>
       )}
