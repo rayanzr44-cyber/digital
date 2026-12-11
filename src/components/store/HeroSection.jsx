@@ -9,6 +9,8 @@ import {
   Gamepad2,
   Folder,
 } from 'lucide-react';
+import { useLanguage } from '@/context/LanguageContext';
+import { getLocalizedField } from '@/lib/i18n';
 import AppLogoBar from './AppLogoBar';
 import { cn } from '@/lib/utils';
 
@@ -37,6 +39,7 @@ export default function HeroSection({
   totalCount = 0,
   categoryCounts = {},
 }) {
+  const { locale, t } = useLanguage();
   const trackRef = useRef(null);
   const indicatorRef = useRef(null);
   const glideRef = useRef(null);
@@ -44,17 +47,18 @@ export default function HeroSection({
 
   const items = useMemo(
     () => [
-      { id: 'all', nameEn: 'All', count: totalCount },
+      { id: 'all', nameEn: 'All', label: t.hero.all, count: totalCount },
       ...categories.map((cat) => ({
         id: cat.id,
         nameEn: cat.nameEn,
+        label: getLocalizedField(cat, 'name', locale) || cat.nameEn,
         count: categoryCounts[cat.id] ?? cat._count?.products ?? 0,
       })),
     ],
-    [categories, totalCount, categoryCounts]
+    [categories, totalCount, categoryCounts, locale, t.hero.all]
   );
 
-  // Smooth gliding active selection pill (adapted from 21st.dev Glide Pill Tabs)
+  // Smooth gliding active selection pill (LTR + RTL compatible)
   useIsomorphicLayoutEffect(() => {
     const track = trackRef.current;
     const indicator = indicatorRef.current;
@@ -80,14 +84,11 @@ export default function HeroSection({
         indicator.style.transition = '';
       }
 
-      const left = tab.offsetLeft - 16;
-      const right = tab.offsetLeft + tab.offsetWidth + 16;
-      if (left < track.scrollLeft) {
-        track.scrollTo({ left, behavior: animate ? 'smooth' : 'auto' });
-      } else if (right > track.scrollLeft + track.clientWidth) {
-        track.scrollTo({
-          left: right - track.clientWidth,
+      if (track.scrollWidth > track.clientWidth) {
+        tab.scrollIntoView({
           behavior: animate ? 'smooth' : 'auto',
+          block: 'nearest',
+          inline: 'nearest',
         });
       }
     };
@@ -105,7 +106,7 @@ export default function HeroSection({
     observer.observe(track);
 
     return () => observer.disconnect();
-  }, [activeCategory, items.length]);
+  }, [activeCategory, items.length, locale]);
 
   // Soft Star Navy (#0F1E4A) hover glide
   useEffect(() => {
@@ -158,12 +159,12 @@ export default function HeroSection({
     );
 
     return () => controller.abort();
-  }, [items.length]);
+  }, [items.length, locale]);
 
   return (
     <section
       id="top"
-      aria-label="App showcase and store categories"
+      aria-label={t.hero.sectionAria}
       className="relative overflow-hidden border-b border-line-subtle"
     >
       {/* Subtle Star Services Ambient Glow */}
@@ -191,7 +192,7 @@ export default function HeroSection({
         <div
           ref={trackRef}
           role="tablist"
-          aria-label="Product categories"
+          aria-label={t.hero.categoryTabsAria}
           className="liquid-glass no-scrollbar relative inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full p-1 shadow-sm"
         >
           {/* Soft Star Navy (#0F1E4A) Hover Pill */}
@@ -241,7 +242,7 @@ export default function HeroSection({
                   strokeWidth={1.85}
                 />
                 <span className="whitespace-nowrap tracking-tight">
-                  {item.nameEn}
+                  {item.label}
                 </span>
                 <span
                   className={cn(

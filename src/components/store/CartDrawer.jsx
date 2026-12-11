@@ -16,28 +16,31 @@ import {
   MessageSquare,
   FileText,
   Send,
+  Check,
 } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
+import { useLanguage } from '@/context/LanguageContext';
+import { getLocalizedField } from '@/lib/i18n';
 import ProductArtwork from '@/components/ui/ProductArtwork';
 import { cn, formatPrice } from '@/lib/utils';
 
-function describeDispatch(whatsapp) {
+function describeDispatch(whatsapp, confirmationDict) {
   const status = whatsapp?.status;
   if (status === 'SENT') {
     return {
-      title: 'Sent to the vendor on WhatsApp',
-      body: 'Your order details and PDF receipt ticket were delivered automatically. The vendor will contact you on WhatsApp to finalize your order.',
+      title: confirmationDict.whatsappHighlightTitle,
+      body: confirmationDict.whatsappHighlightBody,
     };
   }
   if (status === 'DISPATCHING_IN_BACKGROUND') {
     return {
-      title: 'Sending to the vendor on WhatsApp',
-      body: 'Your order details and PDF receipt ticket are being delivered automatically. No action is needed from you.',
+      title: confirmationDict.whatsappSendingTitle,
+      body: confirmationDict.whatsappSendingBody,
     };
   }
   return {
-    title: 'Order received',
-    body: 'Your order has been recorded. The vendor will contact you on WhatsApp to finalize your order.',
+    title: confirmationDict.whatsappRecordedTitle,
+    body: confirmationDict.whatsappRecordedBody,
   };
 }
 
@@ -55,6 +58,7 @@ export default function CartDrawer({
     removeItem,
     clearCart,
   } = useCart();
+  const { locale, isRtl, t } = useLanguage();
 
   const [view, setView] = useState('cart'); // 'cart' | 'checkout' | 'confirmation'
   const [customerName, setCustomerName] = useState('');
@@ -101,12 +105,12 @@ export default function CartDrawer({
     setErrorMsg('');
 
     if (!customerName.trim() || !customerPhone.trim()) {
-      setErrorMsg('Please provide your full name and WhatsApp / phone number.');
+      setErrorMsg(t.cart.form.validationMissingFields);
       return;
     }
 
     if (items.length === 0) {
-      setErrorMsg('Your cart is empty.');
+      setErrorMsg(t.cart.form.validationEmptyCart);
       return;
     }
 
@@ -119,6 +123,7 @@ export default function CartDrawer({
           customerName: customerName.trim(),
           customerEmail: customerEmail.trim(),
           customerPhone: customerPhone.trim(),
+          locale,
           items: items.map((item) => ({
             productId: item.id,
             quantity: item.quantity,
@@ -128,7 +133,7 @@ export default function CartDrawer({
 
       const payload = await response.json();
       if (!response.ok) {
-        throw new Error(payload?.error || 'Unable to place order.');
+        throw new Error(payload?.error || t.cart.form.submitFailed);
       }
 
       setCompletedOrder(payload);
@@ -136,7 +141,7 @@ export default function CartDrawer({
       setView('confirmation');
       onOrderCompleted?.(payload);
     } catch (err) {
-      setErrorMsg(err?.message || 'Order submission failed. Please try again.');
+      setErrorMsg(err?.message || t.cart.form.submitFailed);
     } finally {
       setSubmitting(false);
     }
@@ -159,14 +164,18 @@ export default function CartDrawer({
         )}
       />
 
-      {/* Right Slide-Over Panel */}
+      {/* Slide-Over Panel (Right in LTR, Left in RTL) */}
       <aside
         role="dialog"
         aria-modal="true"
-        aria-label="Shopping cart drawer"
+        aria-label={t.cart.drawerAria}
         className={cn(
-          'liquid-glass-strong fixed inset-y-0 right-0 flex w-full max-w-md flex-col border-l border-line-subtle shadow-2xl transition-transform duration-300 ease-executive',
-          isOpen ? 'translate-x-0' : 'translate-x-full'
+          'liquid-glass-strong fixed inset-y-0 end-0 flex w-full max-w-md flex-col border-s border-line-subtle shadow-2xl transition-transform duration-300 ease-executive',
+          isOpen
+            ? 'translate-x-0'
+            : isRtl
+              ? '-translate-x-full'
+              : 'translate-x-full'
         )}
       >
         {/* Drawer Header */}
@@ -179,10 +188,13 @@ export default function CartDrawer({
                   setErrorMsg('');
                   setView('cart');
                 }}
-                aria-label="Back to cart items"
+                aria-label={t.cart.backToCartAria}
                 className="focus-ring flex h-8 w-8 items-center justify-center rounded-lg border border-line-subtle bg-elevated text-ink-secondary transition-colors duration-200 hover:text-ink-primary"
               >
-                <ArrowLeft className="h-4 w-4" strokeWidth={1.8} />
+                <ArrowLeft
+                  className={cn('h-4 w-4', isRtl && 'rotate-180')}
+                  strokeWidth={1.8}
+                />
               </button>
             ) : (
               <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-line-strong bg-elevated text-ink-primary">
@@ -192,14 +204,16 @@ export default function CartDrawer({
             <div>
               <h2 className="text-sm font-semibold tracking-tight text-ink-primary">
                 {view === 'checkout'
-                  ? 'WhatsApp Order Checkout'
+                  ? t.cart.titles.checkout
                   : view === 'confirmation'
-                    ? 'Order Confirmed'
-                    : 'Shopping Cart'}
+                    ? t.cart.titles.confirmation
+                    : t.cart.titles.cart}
               </h2>
               {view === 'cart' && (
                 <p className="num-tabular text-[11px] text-ink-muted">
-                  {totalItems} {totalItems === 1 ? 'item' : 'items'} selected
+                  {totalItems}{' '}
+                  {totalItems === 1 ? t.cart.itemSingular : t.cart.itemPlural}{' '}
+                  {t.cart.selectedSuffix}
                 </p>
               )}
             </div>
@@ -208,7 +222,7 @@ export default function CartDrawer({
           <button
             type="button"
             onClick={closeCart}
-            aria-label="Close shopping cart"
+            aria-label={t.cart.closeCartAria}
             className="focus-ring flex h-8 w-8 items-center justify-center rounded-lg border border-line-subtle bg-elevated/70 text-ink-secondary transition-colors duration-200 hover:border-line-strong hover:text-ink-primary"
           >
             <X className="h-4 w-4" strokeWidth={1.8} />
@@ -218,39 +232,98 @@ export default function CartDrawer({
         {/* Drawer Body */}
         <div className="flex-1 overflow-y-auto px-6 py-5">
           {view === 'confirmation' && completedOrder ? (
-            <div className="flex h-full flex-col justify-center space-y-6 py-4">
-              <div className="rounded-2xl border border-accent-border bg-accent-soft p-5">
-                <div className="flex items-center gap-3">
+            <div className="flex h-full flex-col justify-center space-y-5 py-3">
+              {/* Highlighted WhatsApp & PDF Dispatch Confirmation Card */}
+              {(() => {
+                const dispatch = describeDispatch(
+                  completedOrder.whatsapp,
+                  t.cart.confirmation
+                );
+                return (
+                  <div className="overflow-hidden rounded-2xl border border-accent-border bg-surface/90 shadow-lg">
+                    <div className="flex items-center justify-between gap-2 bg-navy px-4 py-2.5 text-[#F8F7F4]">
+                      <span className="inline-flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-widest">
+                        <Send className="h-3.5 w-3.5 text-accent" strokeWidth={2} />
+                        <span>{t.cart.confirmation.whatsappBadge}</span>
+                      </span>
+                      <span className="num-tabular font-mono text-[10px] text-[#CBD5E1]">
+                        {t.cart.confirmation.ticketPrefix}
+                        {completedOrder.id?.slice(-10).toUpperCase()}
+                      </span>
+                    </div>
+
+                    <div className="space-y-4 p-5">
+                      <div className="flex items-start gap-3">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-accent-border bg-accent text-accent-fg shadow-sm">
+                          <MessageSquare className="h-5 w-5" strokeWidth={1.9} />
+                        </span>
+                        <div className="min-w-0">
+                          <h3 className="text-sm font-semibold leading-snug text-ink-primary">
+                            {dispatch.title}
+                          </h3>
+                          <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+                            {dispatch.body}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Explicit Checklist Highlighting Order Details + Generated PDF */}
+                      <div className="space-y-2 rounded-xl border border-accent-border bg-accent-soft p-3.5">
+                        <div className="flex items-center gap-2.5 text-xs font-medium text-ink-primary">
+                          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent text-accent-fg">
+                            <Check className="h-3 w-3" strokeWidth={2.4} />
+                          </span>
+                          <span>{t.cart.confirmation.checkDetailsSent}</span>
+                        </div>
+                        <div className="flex items-center gap-2.5 text-xs font-medium text-ink-primary">
+                          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent text-accent-fg">
+                            <FileText className="h-3 w-3" strokeWidth={2.1} />
+                          </span>
+                          <span>{t.cart.confirmation.checkPdfSent}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Compact Order Summary Card */}
+              <div className="rounded-2xl border border-line-subtle bg-elevated/60 p-4">
+                <div className="flex items-center gap-2.5">
                   <CheckCircle2
-                    className="h-6 w-6 shrink-0 text-accent"
+                    className="h-5 w-5 shrink-0 text-accent"
                     strokeWidth={1.9}
                   />
-                  <div>
-                    <h3 className="text-sm font-semibold text-ink-primary">
-                      Order Placed Successfully
-                    </h3>
-                    <p className="font-mono text-[11px] text-ink-secondary">
-                      TICKET #{completedOrder.id?.slice(-10).toUpperCase()}
-                    </p>
-                  </div>
+                  <h4 className="text-xs font-semibold text-ink-primary">
+                    {t.cart.confirmation.orderPlaced}
+                  </h4>
                 </div>
 
-                <div className="mt-4 space-y-2 border-t border-accent-border pt-4 text-xs">
-                  <div className="flex justify-between">
-                    <span className="text-ink-secondary">Client</span>
+                <div className="mt-3 space-y-2 border-t border-line-subtle pt-3 text-xs">
+                  <div className="flex justify-between gap-2">
+                    <span className="text-ink-secondary">
+                      {t.cart.confirmation.clientLabel}
+                    </span>
                     <span className="font-medium text-ink-primary">
                       {completedOrder.customerName}
                     </span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-ink-secondary">Phone</span>
-                    <span className="num-tabular font-medium text-ink-primary">
+                  <div className="flex justify-between gap-2">
+                    <span className="text-ink-secondary">
+                      {t.cart.confirmation.phoneLabel}
+                    </span>
+                    <span
+                      dir="ltr"
+                      className="num-tabular font-medium text-ink-primary"
+                    >
                       {completedOrder.customerPhone}
                     </span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-ink-secondary">Order Total</span>
-                    <span className="num-tabular font-semibold text-ink-primary">
+                  <div className="flex justify-between gap-2">
+                    <span className="text-ink-secondary">
+                      {t.cart.confirmation.totalLabel}
+                    </span>
+                    <span className="num-tabular font-semibold text-accent">
                       {formatPrice(
                         completedOrder.totalAmount,
                         completedOrder.currency || currency
@@ -260,26 +333,7 @@ export default function CartDrawer({
                 </div>
               </div>
 
-              {/* Automatic backend dispatch status */}
-              {(() => {
-                const dispatch = describeDispatch(completedOrder.whatsapp);
-                return (
-                  <div className="flex items-start gap-3 rounded-2xl border border-line-subtle bg-surface/80 p-4">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-accent-border bg-accent-soft text-accent">
-                      <Send className="h-4 w-4" strokeWidth={1.8} />
-                    </span>
-                    <div>
-                      <h4 className="text-xs font-semibold text-ink-primary">
-                        {dispatch.title}
-                      </h4>
-                      <p className="mt-1 text-[11px] leading-relaxed text-ink-secondary">
-                        {dispatch.body}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })()}
-
+              {/* Action Buttons (PDF Download + Continue Browsing only) */}
               <div className="space-y-2.5">
                 {completedOrder.receipt?.downloadUrl && (
                   <a
@@ -289,7 +343,7 @@ export default function CartDrawer({
                     className="focus-ring flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 py-3 text-xs font-semibold text-accent-fg shadow-sm transition-colors duration-200 hover:bg-accent-hover"
                   >
                     <FileDown className="h-4 w-4" strokeWidth={1.8} />
-                    <span>Download PDF Receipt Ticket</span>
+                    <span>{t.cart.confirmation.downloadPdf}</span>
                   </a>
                 )}
 
@@ -302,7 +356,7 @@ export default function CartDrawer({
                   }}
                   className="focus-ring w-full rounded-xl border border-line-subtle bg-surface px-4 py-3 text-xs font-medium text-ink-secondary transition-colors duration-200 hover:text-ink-primary"
                 >
-                  Continue Browsing
+                  {t.cart.confirmation.continueBrowsing}
                 </button>
               </div>
             </div>
@@ -330,7 +384,7 @@ export default function CartDrawer({
                   htmlFor="checkout-name"
                   className="block text-xs font-medium text-ink-secondary"
                 >
-                  Client Full Name *
+                  {t.cart.form.nameLabel}
                 </label>
                 <input
                   id="checkout-name"
@@ -338,7 +392,7 @@ export default function CartDrawer({
                   required
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
-                  placeholder="Alex Mercer"
+                  placeholder={t.cart.form.namePlaceholder}
                   className="focus-ring h-10 w-full rounded-xl border border-line-subtle bg-elevated/80 px-3.5 text-xs text-ink-primary placeholder:text-ink-muted"
                 />
               </div>
@@ -348,15 +402,16 @@ export default function CartDrawer({
                   htmlFor="checkout-phone"
                   className="block text-xs font-medium text-ink-secondary"
                 >
-                  Client Phone / WhatsApp *
+                  {t.cart.form.phoneLabel}
                 </label>
                 <input
                   id="checkout-phone"
                   type="tel"
+                  dir="ltr"
                   required
                   value={customerPhone}
                   onChange={(e) => setCustomerPhone(e.target.value)}
-                  placeholder="+213 555 12 34 56"
+                  placeholder={t.cart.form.phonePlaceholder}
                   className="focus-ring num-tabular h-10 w-full rounded-xl border border-line-subtle bg-elevated/80 px-3.5 text-xs text-ink-primary placeholder:text-ink-muted"
                 />
               </div>
@@ -366,14 +421,15 @@ export default function CartDrawer({
                   htmlFor="checkout-email"
                   className="block text-xs font-medium text-ink-secondary"
                 >
-                  Email Address (Optional)
+                  {t.cart.form.emailLabel}
                 </label>
                 <input
                   id="checkout-email"
                   type="email"
+                  dir="ltr"
                   value={customerEmail}
                   onChange={(e) => setCustomerEmail(e.target.value)}
-                  placeholder="alex@domain.com"
+                  placeholder={t.cart.form.emailPlaceholder}
                   className="focus-ring h-10 w-full rounded-xl border border-line-subtle bg-elevated/80 px-3.5 text-xs text-ink-primary placeholder:text-ink-muted"
                 />
               </div>
@@ -385,14 +441,9 @@ export default function CartDrawer({
                     className="h-3.5 w-3.5 shrink-0 text-accent"
                     strokeWidth={1.8}
                   />
-                  <span>PDF Ticket &amp; Direct WhatsApp Finalization</span>
+                  <span>{t.cart.form.noticeTitle}</span>
                 </div>
-                <p>
-                  No online payment is required. Placing your order generates
-                  a compact PDF receipt and sends it with your order details
-                  automatically to the vendor&apos;s WhatsApp. The vendor will
-                  contact you there to finalize.
-                </p>
+                <p>{t.cart.form.noticeBody}</p>
               </div>
             </form>
           ) : items.length === 0 ? (
@@ -401,18 +452,17 @@ export default function CartDrawer({
                 <ShoppingBag className="h-6 w-6" strokeWidth={1.6} />
               </div>
               <h3 className="mt-4 text-sm font-semibold text-ink-primary">
-                Your cart is empty
+                {t.cart.emptyTitle}
               </h3>
               <p className="mt-1.5 max-w-[230px] text-xs leading-relaxed text-ink-secondary">
-                Select products from the catalog to generate an order ticket and
-                finalize directly via WhatsApp.
+                {t.cart.emptyDescription}
               </p>
               <button
                 type="button"
                 onClick={closeCart}
                 className="focus-ring mt-6 inline-flex items-center gap-2 rounded-xl border border-line-strong bg-elevated px-4 py-2.5 text-xs font-medium text-ink-primary transition-colors duration-200 hover:border-accent-border"
               >
-                <span>Explore Catalog</span>
+                <span>{t.cart.exploreCatalog}</span>
               </button>
             </div>
           ) : (
@@ -420,6 +470,12 @@ export default function CartDrawer({
               {items.map((item) => {
                 const lineTotal = item.price * item.quantity;
                 const atLimit = item.quantity >= (item.maxStock || 99);
+                const localizedName =
+                  getLocalizedField(item, 'name', locale) || item.nameEn;
+                const localizedCategory =
+                  getLocalizedField(item, 'categoryName', locale) ||
+                  item.categoryName;
+
                 return (
                   <div
                     key={item.id}
@@ -429,7 +485,7 @@ export default function CartDrawer({
                       <ProductArtwork
                         image={item.image}
                         visualKey={item.visualKey}
-                        alt={item.nameEn}
+                        alt={localizedName}
                         compact
                       />
                     </div>
@@ -438,17 +494,17 @@ export default function CartDrawer({
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <h3 className="truncate text-xs font-semibold text-ink-primary">
-                            {item.nameEn}
+                            {localizedName}
                           </h3>
                           <p className="mt-0.5 font-mono text-[10px] uppercase tracking-wider text-ink-muted">
-                            {item.categoryName}
+                            {localizedCategory}
                           </p>
                         </div>
 
                         <button
                           type="button"
                           onClick={() => removeItem(item.id)}
-                          aria-label={`Remove ${item.nameEn} from cart`}
+                          aria-label={`${t.cart.removeItemAria}: ${localizedName}`}
                           className="focus-ring rounded-lg p-1 text-ink-muted transition-colors duration-150 hover:bg-elevated hover:text-ink-primary"
                         >
                           <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />
@@ -462,7 +518,7 @@ export default function CartDrawer({
                             onClick={() =>
                               updateQuantity(item.id, item.quantity - 1)
                             }
-                            aria-label={`Decrease quantity of ${item.nameEn}`}
+                            aria-label={`${t.cart.decreaseQtyAria}: ${localizedName}`}
                             className="focus-ring flex h-6 w-6 items-center justify-center rounded-md text-ink-secondary transition-colors duration-150 hover:bg-surface hover:text-ink-primary"
                           >
                             <Minus className="h-3 w-3" strokeWidth={2} />
@@ -478,7 +534,7 @@ export default function CartDrawer({
                             onClick={() =>
                               updateQuantity(item.id, item.quantity + 1)
                             }
-                            aria-label={`Increase quantity of ${item.nameEn}`}
+                            aria-label={`${t.cart.increaseQtyAria}: ${localizedName}`}
                             className={cn(
                               'focus-ring flex h-6 w-6 items-center justify-center rounded-md text-ink-secondary transition-colors duration-150',
                               atLimit
@@ -490,13 +546,14 @@ export default function CartDrawer({
                           </button>
                         </div>
 
-                        <div className="text-right">
+                        <div className="text-end">
                           <span className="num-tabular text-xs font-semibold text-ink-primary">
                             {formatPrice(lineTotal, currency)}
                           </span>
                           {item.quantity > 1 && (
                             <span className="num-tabular block text-[10px] text-ink-muted">
-                              {formatPrice(item.price, currency)} ea
+                              {formatPrice(item.price, currency)}{' '}
+                              {t.cart.eachShort}
                             </span>
                           )}
                         </div>
@@ -514,19 +571,19 @@ export default function CartDrawer({
           <div className="border-t border-line-subtle bg-surface/90 px-6 py-5 backdrop-blur-xl">
             <div className="space-y-2 text-xs">
               <div className="flex items-center justify-between text-ink-secondary">
-                <span>Subtotal</span>
+                <span>{t.cart.subtotal}</span>
                 <span className="num-tabular font-medium text-ink-primary">
                   {formatPrice(subtotal, currency)}
                 </span>
               </div>
               <div className="flex items-center justify-between text-ink-secondary">
-                <span>Order Channel</span>
+                <span>{t.cart.orderChannel}</span>
                 <span className="font-mono text-[11px] uppercase tracking-wider text-ink-muted">
-                  WhatsApp Direct
+                  {t.cart.whatsappDirect}
                 </span>
               </div>
               <div className="flex items-center justify-between border-t border-line-subtle pt-2.5 text-sm font-semibold text-ink-primary">
-                <span>Total</span>
+                <span>{t.cart.total}</span>
                 <span className="num-tabular text-base">
                   {formatPrice(subtotal, currency)}
                 </span>
@@ -543,9 +600,14 @@ export default function CartDrawer({
                   }}
                   className="focus-ring group flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3.5 text-xs font-semibold text-accent-fg shadow-sm transition-all duration-200 ease-executive hover:bg-accent-hover active:scale-[0.99]"
                 >
-                  <span>Proceed to WhatsApp Order</span>
+                  <span>{t.cart.proceedCheckout}</span>
                   <ArrowRight
-                    className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5"
+                    className={cn(
+                      'h-4 w-4 transition-transform duration-200',
+                      isRtl
+                        ? 'rotate-180 group-hover:-translate-x-0.5'
+                        : 'group-hover:translate-x-0.5'
+                    )}
                     strokeWidth={1.9}
                   />
                 </button>
@@ -555,14 +617,14 @@ export default function CartDrawer({
                     onClick={closeCart}
                     className="focus-ring rounded-md px-1 py-0.5 text-[11px] text-ink-muted transition-colors hover:text-ink-primary"
                   >
-                    Continue Shopping
+                    {t.cart.continueShopping}
                   </button>
                   <button
                     type="button"
                     onClick={clearCart}
                     className="focus-ring rounded-md px-1 py-0.5 text-[11px] text-ink-muted transition-colors hover:text-ink-primary"
                   >
-                    Clear Cart
+                    {t.cart.clearCart}
                   </button>
                 </div>
               </div>
@@ -579,13 +641,13 @@ export default function CartDrawer({
                       className="h-4 w-4 animate-spin"
                       strokeWidth={1.9}
                     />
-                    <span>Placing Order...</span>
+                    <span>{t.cart.form.placingOrder}</span>
                   </>
                 ) : (
                   <>
                     <MessageSquare className="h-4 w-4" strokeWidth={1.9} />
                     <span>
-                      Place Order via WhatsApp ({formatPrice(subtotal, currency)})
+                      {t.cart.form.placeOrder} ({formatPrice(subtotal, currency)})
                     </span>
                   </>
                 )}

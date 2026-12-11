@@ -1,37 +1,44 @@
 import prisma from './prisma';
 import { resolveDispatchRecipients } from './whatsappRecipients';
+import { getDictionary, getLocalizedField, normalizeLocale } from './i18n';
 
 /**
  * Formats the order summary used as the WhatsApp caption:
  * Order ID, client name/phone/email, items, total, and receipt link.
+ * Supports EN, FR, and AR via the shared i18n dictionary.
  */
 export function formatOrderForWhatsApp(
   order,
   items,
   storeName = 'Star Services',
   currency = 'DZD',
-  receiptPdfUrl = ''
+  receiptPdfUrl = '',
+  locale = 'en'
 ) {
+  const lang = normalizeLocale(locale);
+  const dict = getDictionary(lang).whatsappOrder;
   const orderItems = Array.isArray(items) ? items : order?.items || [];
 
   const lines = [
-    `*${storeName || 'Star Services'}* - New Order Received`,
-    `Order ID: #${order.id}`,
+    `*${storeName || 'Star Services'}* - ${dict.newOrder}`,
+    `${dict.orderId}: #${order.id}`,
     '',
-    '*Client Information:*',
-    `Name: ${order.customerName}`,
-    `Phone: ${order.customerPhone}`,
+    `*${dict.clientInfo}:*`,
+    `${dict.name}: ${order.customerName}`,
+    `${dict.phone}: ${order.customerPhone}`,
   ];
 
   if (order.customerEmail) {
-    lines.push(`Email: ${order.customerEmail}`);
+    lines.push(`${dict.email}: ${order.customerEmail}`);
   }
 
-  lines.push('', '*Items:*');
+  lines.push('', `*${dict.items}:*`);
 
   for (const item of orderItems) {
     const productName =
-      item.product?.nameEn || item.nameEn || item.name || 'Product';
+      getLocalizedField(item.product || item, 'name', lang) ||
+      item.name ||
+      dict.fallbackProduct;
     const qty = Number(item.quantity) || 1;
     const unitPrice = Number(item.price) || 0;
     lines.push(
@@ -41,14 +48,14 @@ export function formatOrderForWhatsApp(
 
   lines.push(
     '',
-    `*Total:* ${currency} ${Number(order.totalAmount || 0).toFixed(2)}`
+    `*${dict.total}:* ${currency} ${Number(order.totalAmount || 0).toFixed(2)}`
   );
 
   if (receiptPdfUrl) {
-    lines.push(`*PDF Receipt:* ${receiptPdfUrl}`);
+    lines.push(`*${dict.pdfReceipt}:* ${receiptPdfUrl}`);
   }
 
-  lines.push(`Status: ${order.status || 'PENDING'}`);
+  lines.push(`${dict.status}: ${order.status || 'PENDING'}`);
   return lines.join('\n');
 }
 
@@ -201,6 +208,7 @@ export async function sendOrderToVendorWhatsApp({
   filename,
   receiptPdfUrl = '',
   recipients: providedRecipients,
+  locale = 'en',
 }) {
   const recipients = Array.isArray(providedRecipients)
     ? providedRecipients
@@ -212,7 +220,8 @@ export async function sendOrderToVendorWhatsApp({
     order?.items,
     storeName,
     currency,
-    receiptPdfUrl
+    receiptPdfUrl,
+    locale
   );
 
   const base = { provider: 'green-api', recipientCount: recipients.length, message: caption };

@@ -26,6 +26,15 @@ const themeInitScript = `
     document.documentElement.setAttribute('data-theme', 'dark');
     document.documentElement.classList.add('dark');
   }
+  try {
+    var savedLang = localStorage.getItem('star-services-locale');
+    var lang = (savedLang === 'ar' || savedLang === 'fr' || savedLang === 'en') ? savedLang : 'en';
+    document.documentElement.setAttribute('lang', lang);
+    document.documentElement.setAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
+  } catch (e) {
+    document.documentElement.setAttribute('lang', 'en');
+    document.documentElement.setAttribute('dir', 'ltr');
+  }
 })();
 `;
 
@@ -33,6 +42,7 @@ export default function RootLayout({ children }) {
   return (
     <html
       lang="en"
+      dir="ltr"
       data-theme="dark"
       className="dark"
       suppressHydrationWarning
@@ -46,7 +56,7 @@ export default function RootLayout({ children }) {
           crossOrigin="anonymous"
         />
         <link
-          href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
           rel="stylesheet"
         />
       </head>

@@ -9,14 +9,16 @@ import {
   ShieldCheck,
   MessageSquare,
   Check,
-  ArrowUpRight,
 } from 'lucide-react';
+import { useLanguage } from '@/context/LanguageContext';
+import { getLocalizedField } from '@/lib/i18n';
 
 export default function Footer({
   storeName = 'Star Services',
   categories = [],
   onSelectCategory,
 }) {
+  const { locale, t } = useLanguage();
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
 
@@ -37,14 +39,14 @@ export default function Footer({
   return (
     <footer className="border-t border-line-subtle bg-surface/60">
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
-        {/* Structured 4-Column Layout — Adapted from 21st.dev MVPBlocks Footer Column (#4508) */}
+        {/* Structured 4-Column Layout */}
         <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-12">
-          {/* Column 1: Brand & Monochrome SVG Icons */}
+          {/* Column 1: Brand & WhatsApp Fulfillment Statement */}
           <div className="space-y-4 lg:col-span-4">
             <div className="flex items-center gap-2.5">
               <img
                 src="/star-services-logo.webp"
-                alt="Star Services logo"
+                alt={t.brand.logoAlt}
                 width={36}
                 height={36}
                 className="h-9 w-9 shrink-0 rounded-full object-cover shadow-sm ring-1 ring-line-strong"
@@ -55,22 +57,20 @@ export default function Footer({
             </div>
 
             <p className="max-w-xs text-xs leading-relaxed text-ink-secondary">
-              Official-grade digital subscriptions, creative AI tools, and
-              gaming accounts delivered with instant PDF order tickets and
-              direct WhatsApp support.
+              {t.footer.statement}
             </p>
 
             <div className="inline-flex items-center gap-2 rounded-full border border-line-subtle bg-elevated/80 px-3 py-1 text-[11px] text-ink-secondary">
               <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-              <span>Instant Delivery Active</span>
+              <span>{t.footer.statusActive}</span>
             </div>
 
             <div className="flex items-center gap-2 pt-1">
               {[
-                { label: 'Source Repository', Icon: GitBranch, href: '#top' },
-                { label: 'Developer Portal', Icon: Terminal, href: '/api' },
-                { label: 'Global Status', Icon: Globe, href: '#catalog' },
-                { label: 'Enterprise Support', Icon: Mail, href: '#top' },
+                { label: t.footer.socialAria.source, Icon: GitBranch, href: '#top' },
+                { label: t.footer.socialAria.portal, Icon: Terminal, href: '#catalog' },
+                { label: t.footer.socialAria.status, Icon: Globe, href: '#catalog' },
+                { label: t.footer.socialAria.support, Icon: Mail, href: '#top' },
               ].map(({ label, Icon, href }) => (
                 <a
                   key={label}
@@ -84,10 +84,10 @@ export default function Footer({
             </div>
           </div>
 
-          {/* Column 2: Collections */}
+          {/* Column 2: Categories */}
           <div className="lg:col-span-2">
             <h3 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-primary">
-              Categories
+              {t.footer.categoriesHeading}
             </h3>
             <ul className="mt-4 space-y-2.5 text-xs">
               <li>
@@ -96,7 +96,7 @@ export default function Footer({
                   onClick={() => handleCategoryClick('all')}
                   className="focus-ring text-ink-secondary transition-colors duration-150 hover:text-ink-primary"
                 >
-                  All Products
+                  {t.footer.allProducts}
                 </button>
               </li>
               {categories.slice(0, 4).map((cat) => (
@@ -106,63 +106,39 @@ export default function Footer({
                     onClick={() => handleCategoryClick(cat.id)}
                     className="focus-ring text-ink-secondary transition-colors duration-150 hover:text-ink-primary"
                   >
-                    {cat.nameEn}
+                    {getLocalizedField(cat, 'name', locale) || cat.nameEn}
                   </button>
                 </li>
               ))}
             </ul>
           </div>
 
-          {/* Column 3: Architecture & API */}
+          {/* Column 3: Store Guarantees (No Admin Panel link) */}
           <div className="lg:col-span-2">
             <h3 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-primary">
-              Store Guarantees
+              {t.footer.guaranteesHeading}
             </h3>
             <ul className="mt-4 space-y-2.5 text-xs">
-              <li>
-                <a
-                  href="#catalog"
-                  className="focus-ring text-ink-secondary transition-colors duration-150 hover:text-ink-primary"
-                >
-                  Instant Digital Delivery
-                </a>
-              </li>
-              <li>
-                <a
-                  href="#catalog"
-                  className="focus-ring text-ink-secondary transition-colors duration-150 hover:text-ink-primary"
-                >
-                  Full Period Warranty
-                </a>
-              </li>
-              <li>
-                <a
-                  href="#catalog"
-                  className="focus-ring text-ink-secondary transition-colors duration-150 hover:text-ink-primary"
-                >
-                  Instant PDF Order Tickets
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/admin"
-                  className="focus-ring inline-flex items-center gap-1 text-ink-secondary transition-colors duration-150 hover:text-ink-primary"
-                >
-                  <span>Admin Panel</span>
-                  <ArrowUpRight className="h-3 w-3" strokeWidth={1.75} />
-                </a>
-              </li>
+              {t.footer.guarantees.map((guarantee) => (
+                <li key={guarantee}>
+                  <a
+                    href="#catalog"
+                    className="focus-ring text-ink-secondary transition-colors duration-150 hover:text-ink-primary"
+                  >
+                    {guarantee}
+                  </a>
+                </li>
+              ))}
             </ul>
           </div>
 
-          {/* Column 4: Release Notes Dispatch */}
+          {/* Column 4: Deals & Restocks */}
           <div className="lg:col-span-4">
             <h3 className="font-mono text-[11px] font-semibold uppercase tracking-widest text-ink-primary">
-              Deals &amp; Restocks
+              {t.footer.dealsHeading}
             </h3>
             <p className="mt-4 text-xs leading-relaxed text-ink-secondary">
-              Get notified on new gaming accounts, subscription drops, and
-              limited-time DZD offers.
+              {t.footer.dealsDescription}
             </p>
 
             <form onSubmit={handleSubscribe} className="mt-4 flex gap-2">
@@ -170,8 +146,8 @@ export default function Footer({
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@email.com"
-                aria-label="Email for release notes"
+                placeholder={t.footer.emailPlaceholder}
+                aria-label={t.footer.emailAria}
                 className="focus-ring h-10 flex-1 rounded-xl border border-line-subtle bg-elevated/80 px-3.5 text-xs text-ink-primary placeholder:text-ink-muted"
               />
               <button
@@ -181,10 +157,10 @@ export default function Footer({
                 {subscribed ? (
                   <>
                     <Check className="h-3.5 w-3.5" strokeWidth={2} />
-                    <span>Subscribed</span>
+                    <span>{t.footer.subscribed}</span>
                   </>
                 ) : (
-                  <span>Subscribe</span>
+                  <span>{t.footer.subscribe}</span>
                 )}
               </button>
             </form>
@@ -194,17 +170,17 @@ export default function Footer({
         {/* Bottom Legal & Monochrome Security Bar */}
         <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-line-subtle pt-7 text-xs text-ink-muted sm:flex-row">
           <p className="num-tabular">
-            &copy; {new Date().getFullYear()} {storeName}. All rights reserved.
+            &copy; {new Date().getFullYear()} {storeName}. {t.footer.rightsReserved}
           </p>
 
           <div className="flex flex-wrap items-center gap-5">
             <span className="inline-flex items-center gap-1.5">
               <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} />
-              <span>Verified Checksums</span>
+              <span>{t.footer.verifiedChecksums}</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <MessageSquare className="h-3.5 w-3.5" strokeWidth={1.75} />
-              <span>Direct WhatsApp Finalization</span>
+              <MessageSquare className="h-3.5 w-3.5 text-accent" strokeWidth={1.75} />
+              <span>{t.footer.directWhatsapp}</span>
             </span>
           </div>
         </div>

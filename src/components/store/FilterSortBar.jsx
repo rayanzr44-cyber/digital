@@ -2,14 +2,10 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowUpDown, Check, ChevronDown, X } from 'lucide-react';
+import { useLanguage } from '@/context/LanguageContext';
 import { cn } from '@/lib/utils';
 
-const SORT_OPTIONS = [
-  { value: 'featured', label: 'Best Sellers' },
-  { value: 'price-asc', label: 'Price: Low to High' },
-  { value: 'price-desc', label: 'Price: High to Low' },
-  { value: 'newest', label: 'Newest Arrivals' },
-];
+const SORT_KEYS = ['featured', 'price-asc', 'price-desc', 'newest'];
 
 export default function FilterSortBar({
   sortBy = 'featured',
@@ -18,6 +14,7 @@ export default function FilterSortBar({
   onClearSearch,
   filteredCount = 0,
 }) {
+  const { t } = useLanguage();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
 
@@ -38,29 +35,36 @@ export default function FilterSortBar({
     };
   }, []);
 
+  const sortOptions = SORT_KEYS.map((value) => ({
+    value,
+    label: t.catalog.sortOptions[value],
+  }));
+
   const currentSortLabel =
-    SORT_OPTIONS.find((opt) => opt.value === sortBy)?.label ||
-    SORT_OPTIONS[0].label;
+    sortOptions.find((opt) => opt.value === sortBy)?.label ||
+    sortOptions[0].label;
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex flex-wrap items-center gap-2.5">
         <span className="num-tabular text-xs text-ink-muted">
-          Showing{' '}
+          {t.catalog.showing}{' '}
           <strong className="font-semibold text-ink-primary">
             {filteredCount}
           </strong>{' '}
-          {filteredCount === 1 ? 'product' : 'products'}
+          {filteredCount === 1
+            ? t.catalog.productSingular
+            : t.catalog.productPlural}
         </span>
 
         {searchQuery && (
           <span className="inline-flex items-center gap-2 rounded-full border border-accent-border bg-accent-soft px-3 py-1 text-xs text-ink-primary">
-            <span className="text-ink-secondary">Query:</span>
+            <span className="text-ink-secondary">{t.catalog.queryLabel}</span>
             <strong className="font-semibold">&ldquo;{searchQuery}&rdquo;</strong>
             <button
               type="button"
               onClick={onClearSearch}
-              aria-label="Clear search query"
+              aria-label={t.catalog.clearQueryAria}
               className="focus-ring rounded-full p-0.5 text-ink-secondary transition-colors hover:text-ink-primary"
             >
               <X className="h-3.5 w-3.5" strokeWidth={2} />
@@ -81,7 +85,7 @@ export default function FilterSortBar({
             className="h-3.5 w-3.5 text-accent"
             strokeWidth={1.85}
           />
-          <span className="text-ink-muted">Sort:</span>
+          <span className="text-ink-muted">{t.catalog.sortLabel}</span>
           <span>{currentSortLabel}</span>
           <ChevronDown
             className={cn(
@@ -95,10 +99,10 @@ export default function FilterSortBar({
         {dropdownOpen && (
           <ul
             role="listbox"
-            aria-label="Sort products"
-            className="liquid-glass-strong absolute right-0 z-30 mt-2 w-56 origin-top-right rounded-2xl border border-line-strong p-1.5 shadow-2xl transition-all duration-200"
+            aria-label={t.catalog.sortAria}
+            className="liquid-glass-strong absolute end-0 z-30 mt-2 w-56 origin-top-right rounded-2xl border border-line-strong p-1.5 shadow-2xl transition-all duration-200"
           >
-            {SORT_OPTIONS.map((opt) => {
+            {sortOptions.map((opt) => {
               const active = sortBy === opt.value;
               return (
                 <li key={opt.value}>
@@ -111,7 +115,7 @@ export default function FilterSortBar({
                       setDropdownOpen(false);
                     }}
                     className={cn(
-                      'focus-ring flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs transition-colors duration-150',
+                      'focus-ring flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-start text-xs transition-colors duration-150',
                       active
                         ? 'bg-accent-soft font-semibold text-accent'
                         : 'text-ink-secondary hover:bg-elevated hover:text-ink-primary'

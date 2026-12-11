@@ -61,6 +61,13 @@ export function CartProvider({ children }) {
         const updated = [...prev];
         updated[existingIndex] = {
           ...current,
+          nameEn: product.nameEn || current.nameEn,
+          nameFr: product.nameFr || current.nameFr || '',
+          nameAr: product.nameAr || current.nameAr || '',
+          categoryName: product.category?.nameEn || current.categoryName,
+          categoryNameEn: product.category?.nameEn || current.categoryNameEn || current.categoryName,
+          categoryNameFr: product.category?.nameFr || current.categoryNameFr || '',
+          categoryNameAr: product.category?.nameAr || current.categoryNameAr || '',
           price: Number(product.price),
           maxStock,
           quantity: nextQty,
@@ -73,7 +80,12 @@ export function CartProvider({ children }) {
         {
           id: product.id,
           nameEn: product.nameEn,
-          categoryName: product.category?.nameEn || 'Digital Asset',
+          nameFr: product.nameFr || '',
+          nameAr: product.nameAr || '',
+          categoryName: product.category?.nameEn || 'Digital Access',
+          categoryNameEn: product.category?.nameEn || 'Digital Access',
+          categoryNameFr: product.category?.nameFr || '',
+          categoryNameAr: product.category?.nameAr || '',
           price: Number(product.price),
           image: product.image || '',
           visualKey: product.visualKey || 'software',

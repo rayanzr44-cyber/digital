@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { ThemeProvider } from '@/context/ThemeContext';
+import { LanguageProvider, useLanguage } from '@/context/LanguageContext';
 import { CartProvider } from '@/context/CartContext';
 import Navbar from './Navbar';
 import HeroSection from './HeroSection';
@@ -12,12 +13,13 @@ import CartDrawer from './CartDrawer';
 import Footer from './Footer';
 import { cn } from '@/lib/utils';
 
-export default function StorefrontShell({
+function StorefrontContent({
   initialProducts = [],
   initialCategories = [],
   storeName = 'Star Services',
   currency = 'DZD',
 }) {
+  const { t } = useLanguage();
   const [products, setProducts] = useState(initialProducts);
   const [categories, setCategories] = useState(initialCategories);
   const [activeCategory, setActiveCategory] = useState('all');
@@ -99,8 +101,14 @@ export default function StorefrontShell({
 
       const haystack = [
         product.nameEn,
+        product.nameFr,
+        product.nameAr,
         product.descriptionEn,
+        product.descriptionFr,
+        product.descriptionAr,
         product.category?.nameEn,
+        product.category?.nameFr,
+        product.category?.nameAr,
       ]
         .filter(Boolean)
         .join(' ')
@@ -132,98 +140,106 @@ export default function StorefrontShell({
   };
 
   return (
-    <ThemeProvider>
-      <CartProvider>
-        <div className="flex min-h-screen flex-col bg-canvas text-ink-primary">
-          <Navbar
-            storeName={storeName}
-            categories={categories}
-            activeCategory={activeCategory}
-            onSelectCategory={setActiveCategory}
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-          />
+    <div className="flex min-h-screen flex-col bg-canvas text-ink-primary">
+      <Navbar
+        storeName={storeName}
+        categories={categories}
+        activeCategory={activeCategory}
+        onSelectCategory={setActiveCategory}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+      />
 
-          <main className="flex-1">
-            {/* 1. Hero Area: Continuous App Logo Bar + Compact Category Pills */}
-            <HeroSection
-              categories={categories}
-              activeCategory={activeCategory}
-              onSelectCategory={setActiveCategory}
-              totalCount={products.length}
-              categoryCounts={categoryCounts}
-            />
+      <main className="flex-1">
+        {/* 1. Hero Area: Continuous App Logo Bar + Compact Category Pills */}
+        <HeroSection
+          categories={categories}
+          activeCategory={activeCategory}
+          onSelectCategory={setActiveCategory}
+          totalCount={products.length}
+          categoryCounts={categoryCounts}
+        />
 
-            {/* 2. Full Responsive Product Grid */}
-            <section
-              id="catalog"
-              aria-labelledby="catalog-heading"
-              className="mx-auto max-w-7xl scroll-mt-20 px-4 py-10 sm:px-6 sm:py-12 lg:px-8"
+        {/* 2. Full Responsive Product Grid */}
+        <section
+          id="catalog"
+          aria-labelledby="catalog-heading"
+          className="mx-auto max-w-7xl scroll-mt-20 px-4 py-10 sm:px-6 sm:py-12 lg:px-8"
+        >
+          <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div>
+              <span className="font-mono text-[11px] uppercase tracking-widest text-accent">
+                {t.catalog.eyebrow}
+              </span>
+              <h2
+                id="catalog-heading"
+                className="mt-1 text-2xl font-semibold tracking-tight text-ink-primary sm:text-3xl"
+              >
+                {t.catalog.heading}
+              </h2>
+            </div>
+
+            <button
+              type="button"
+              onClick={refreshCatalog}
+              disabled={loading}
+              aria-label={t.catalog.syncInventoryAria}
+              className="focus-ring liquid-glass inline-flex items-center gap-2 self-start rounded-xl px-3.5 py-2 text-xs font-medium text-ink-secondary transition-colors duration-200 hover:border-line-strong hover:text-ink-primary sm:self-auto"
             >
-              <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-                <div>
-                  <span className="font-mono text-[11px] uppercase tracking-widest text-accent">
-                    DIGITAL CATALOG
-                  </span>
-                  <h2
-                    id="catalog-heading"
-                    className="mt-1 text-2xl font-semibold tracking-tight text-ink-primary sm:text-3xl"
-                  >
-                    Subscriptions &amp; Gaming Accounts
-                  </h2>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={refreshCatalog}
-                  disabled={loading}
-                  aria-label="Sync live inventory"
-                  className="focus-ring liquid-glass inline-flex items-center gap-2 self-start rounded-xl px-3.5 py-2 text-xs font-medium text-ink-secondary transition-colors duration-200 hover:border-line-strong hover:text-ink-primary sm:self-auto"
-                >
-                  <RefreshCw
-                    className={cn(
-                      'h-3.5 w-3.5',
-                      loading ? 'animate-spin text-accent' : ''
-                    )}
-                    strokeWidth={1.8}
-                  />
-                  <span>Sync Inventory</span>
-                </button>
-              </div>
-
-              <div className="mb-7">
-                <FilterSortBar
-                  sortBy={sortBy}
-                  onSortChange={setSortBy}
-                  searchQuery={searchQuery}
-                  onClearSearch={() => setSearchQuery('')}
-                  filteredCount={filteredProducts.length}
-                />
-              </div>
-
-              <ProductGrid
-                products={filteredProducts}
-                loading={loading}
-                currency={currency}
-                onResetFilters={handleResetFilters}
+              <RefreshCw
+                className={cn(
+                  'h-3.5 w-3.5',
+                  loading ? 'animate-spin text-accent' : ''
+                )}
+                strokeWidth={1.8}
               />
-            </section>
-          </main>
+              <span>{t.catalog.syncInventory}</span>
+            </button>
+          </div>
 
-          <Footer
-            storeName={storeName}
-            categories={categories}
-            onSelectCategory={setActiveCategory}
-          />
+          <div className="mb-7">
+            <FilterSortBar
+              sortBy={sortBy}
+              onSortChange={setSortBy}
+              searchQuery={searchQuery}
+              onClearSearch={() => setSearchQuery('')}
+              filteredCount={filteredProducts.length}
+            />
+          </div>
 
-          <CartDrawer
+          <ProductGrid
+            products={filteredProducts}
+            loading={loading}
             currency={currency}
-            onOrderCompleted={() => {
-              refreshCatalog();
-            }}
+            onResetFilters={handleResetFilters}
           />
-        </div>
-      </CartProvider>
+        </section>
+      </main>
+
+      <Footer
+        storeName={storeName}
+        categories={categories}
+        onSelectCategory={setActiveCategory}
+      />
+
+      <CartDrawer
+        currency={currency}
+        onOrderCompleted={() => {
+          refreshCatalog();
+        }}
+      />
+    </div>
+  );
+}
+
+export default function StorefrontShell(props) {
+  return (
+    <ThemeProvider>
+      <LanguageProvider>
+        <CartProvider>
+          <StorefrontContent {...props} />
+        </CartProvider>
+      </LanguageProvider>
     </ThemeProvider>
   );
 }

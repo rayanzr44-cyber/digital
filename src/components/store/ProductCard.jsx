@@ -3,8 +3,17 @@
 import React, { useState } from 'react';
 import { Check, Plus, ShoppingBag } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
+import { useLanguage } from '@/context/LanguageContext';
+import { getLocalizedField } from '@/lib/i18n';
 import ProductArtwork from '@/components/ui/ProductArtwork';
 import { cn, formatPrice, resolveProductMerchandising } from '@/lib/utils';
+
+function translateBadgeLabel(label, badgeDict) {
+  if (label === 'New') return badgeDict.new;
+  if (label === 'In Stock') return badgeDict.inStock;
+  if (label === 'Sold Out') return badgeDict.soldOut;
+  return label;
+}
 
 export default function ProductCard({
   product,
@@ -12,10 +21,19 @@ export default function ProductCard({
   currency = 'DZD',
 }) {
   const { items, addItem, openCart } = useCart();
+  const { locale, t } = useLanguage();
   const [justAdded, setJustAdded] = useState(false);
 
   const { badges, inStock, visualKey } =
     resolveProductMerchandising(product, index);
+
+  const productName = getLocalizedField(product, 'name', locale) || product.nameEn;
+  const productDescription =
+    getLocalizedField(product, 'description', locale) ||
+    t.product.fallbackDescription;
+  const categoryName =
+    getLocalizedField(product.category, 'name', locale) ||
+    t.product.fallbackCategory;
 
   const cartEntry = items.find((item) => item.id === product.id);
   const inCartQty = cartEntry?.quantity || 0;
@@ -35,16 +53,16 @@ export default function ProductCard({
 
   return (
     <article className="liquid-card group relative flex flex-col overflow-hidden rounded-2xl">
-      {/* Sharp 4:3 Aspect-Ratio Image Frame with Subtle Hover Zoom — Adapted from 21st.dev Product Card */}
+      {/* Sharp 4:3 Aspect-Ratio Image Frame with Subtle Hover Zoom */}
       <div className="relative aspect-[4/3] w-full overflow-hidden border-b border-line-subtle bg-elevated">
         <ProductArtwork
           image={product.image}
           visualKey={visualKey}
-          alt={product.nameEn}
+          alt={productName}
         />
 
-        {/* Minimal Overlaid Status Badges ("New", "In Stock") */}
-        <div className="pointer-events-none absolute left-3.5 top-3.5 z-20 flex flex-wrap items-center gap-1.5">
+        {/* Minimal Overlaid Status Badges */}
+        <div className="pointer-events-none absolute start-3.5 top-3.5 z-20 flex flex-wrap items-center gap-1.5">
           {badges.map((badge) => (
             <span
               key={badge.label}
@@ -58,7 +76,7 @@ export default function ProductCard({
                   'border border-line-subtle bg-elevated/90 text-ink-muted'
               )}
             >
-              {badge.label}
+              {translateBadgeLabel(badge.label, t.product.badges)}
             </span>
           ))}
         </div>
@@ -69,27 +87,30 @@ export default function ProductCard({
         <div>
           <div className="flex items-center justify-between gap-2">
             <span className="font-mono text-[11px] uppercase tracking-wider text-ink-muted">
-              {product.category?.nameEn || 'Digital Access'}
+              {categoryName}
             </span>
             <span className="num-tabular text-[11px] text-ink-muted">
-              {inStock ? `${product.quantity} in stock` : 'Unavailable'}
+              {inStock
+                ? `${product.quantity} ${t.product.inStockSuffix}`
+                : t.product.unavailable}
             </span>
           </div>
 
           <h3 className="mt-2 line-clamp-1 text-base font-semibold tracking-tight text-ink-primary transition-colors duration-200 group-hover:text-accent">
-            {product.nameEn}
+            {productName}
           </h3>
 
           <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-ink-secondary">
-            {product.descriptionEn ||
-              'Verified digital access with instant PDF ticket and WhatsApp activation.'}
+            {productDescription}
           </p>
         </div>
 
         {/* Bold Tabular Pricing + Clean "Add to Cart" Action */}
         <div className="mt-5 flex items-end justify-between gap-3 border-t border-line-subtle pt-4">
           <div className="flex flex-col">
-            <span className="text-[11px] text-ink-muted">Instant Access</span>
+            <span className="text-[11px] text-ink-muted">
+              {t.product.instantAccess}
+            </span>
             <span className="num-tabular text-lg font-semibold tracking-tight text-ink-primary">
               {formatPrice(product.price, currency)}
             </span>
@@ -101,8 +122,8 @@ export default function ProductCard({
             disabled={!inStock}
             aria-label={
               !inStock
-                ? `${product.nameEn} is out of stock`
-                : `Add ${product.nameEn} to cart`
+                ? `${productName} — ${t.product.soldOut}`
+                : `${t.product.addToCart}: ${productName}`
             }
             className={cn(
               'focus-ring inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-medium transition-all duration-200 ease-executive',
@@ -118,24 +139,28 @@ export default function ProductCard({
             {justAdded ? (
               <>
                 <Check className="h-3.5 w-3.5" strokeWidth={2} />
-                <span>Added</span>
+                <span>{t.product.added}</span>
               </>
             ) : !inStock ? (
-              <span>Sold Out</span>
+              <span>{t.product.soldOut}</span>
             ) : reachedMaxStock ? (
               <>
                 <ShoppingBag className="h-3.5 w-3.5" strokeWidth={1.8} />
-                <span className="num-tabular">In Cart ({inCartQty})</span>
+                <span className="num-tabular">
+                  {t.product.inCart} ({inCartQty})
+                </span>
               </>
             ) : inCartQty > 0 ? (
               <>
                 <Plus className="h-3.5 w-3.5" strokeWidth={2} />
-                <span className="num-tabular">Add ({inCartQty})</span>
+                <span className="num-tabular">
+                  {t.product.addMore} ({inCartQty})
+                </span>
               </>
             ) : (
               <>
                 <ShoppingBag className="h-3.5 w-3.5" strokeWidth={1.8} />
-                <span>Add to Cart</span>
+                <span>{t.product.addToCart}</span>
               </>
             )}
           </button>

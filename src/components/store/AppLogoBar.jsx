@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { useLanguage } from '@/context/LanguageContext';
 
 const APP_LOGOS = [
   {
@@ -126,6 +127,7 @@ const APP_LOGOS = [
  * and "Logo Marquee" (ddoemonn/logo-marquee).
  */
 export default function AppLogoBar({ categories = [], onSelectCategory }) {
+  const { t } = useLanguage();
   const loopLogos = [...APP_LOGOS, ...APP_LOGOS];
 
   const handleLogoClick = (categoryHint) => {
@@ -140,7 +142,8 @@ export default function AppLogoBar({ categories = [], onSelectCategory }) {
 
   return (
     <div
-      aria-label="Supported digital platforms"
+      dir="ltr"
+      aria-label={t.hero.appBarAria}
       className="relative mx-auto w-full max-w-5xl overflow-hidden py-1"
       style={{
         maskImage:

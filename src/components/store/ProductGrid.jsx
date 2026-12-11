@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { SearchX, RotateCcw } from 'lucide-react';
+import { useLanguage } from '@/context/LanguageContext';
 import ProductCard from './ProductCard';
 import ProductSkeleton from '@/components/ui/ProductSkeleton';
 
@@ -11,6 +12,8 @@ export default function ProductGrid({
   currency = 'DZD',
   onResetFilters,
 }) {
+  const { t } = useLanguage();
+
   if (loading) {
     return <ProductSkeleton count={8} />;
   }
@@ -22,11 +25,10 @@ export default function ProductGrid({
           <SearchX className="h-5 w-5" strokeWidth={1.75} />
         </div>
         <h3 className="mt-4 text-base font-semibold tracking-tight text-ink-primary">
-          No matching products found
+          {t.catalog.emptyTitle}
         </h3>
         <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-ink-secondary">
-          Adjust your search query or reset active category filters to browse
-          all Star Services subscriptions and gaming accounts.
+          {t.catalog.emptyDescription}
         </p>
         <button
           type="button"
@@ -34,7 +36,7 @@ export default function ProductGrid({
           className="focus-ring mt-5 inline-flex items-center gap-2 rounded-xl border border-line-strong bg-elevated px-4 py-2.5 text-xs font-medium text-ink-primary transition-colors duration-200 hover:border-accent-border hover:text-accent"
         >
           <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.8} />
-          <span>Reset All Filters</span>
+          <span>{t.catalog.resetFilters}</span>
         </button>
       </div>
     );

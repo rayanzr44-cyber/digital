@@ -72,6 +72,7 @@ export async function POST(request) {
       customerEmail = '',
       customerPhone,
       items,
+      locale = 'en',
     } = body || {};
 
     if (!customerName || typeof customerName !== 'string' || !customerName.trim()) {
@@ -239,6 +240,7 @@ export async function POST(request) {
       pdfBuffer,
       filename: receiptFilename,
       receiptPdfUrl: absolutePdfUrl,
+      locale,
     }).catch((dispatchError) => {
       console.error('Automatic WhatsApp dispatch failed:', dispatchError);
       return { attempted: true, sent: false, sentCount: 0, failedCount: 0, recipientCount: 0 };

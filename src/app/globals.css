@@ -78,6 +78,11 @@
     overflow-x: hidden;
   }
 
+  html[dir='rtl'] body {
+    font-family: 'IBM Plex Sans Arabic', 'Plus Jakarta Sans', system-ui,
+      sans-serif;
+  }
+
   ::selection {
     background-color: var(--accent-soft);
     color: var(--text-primary);

@@ -1,0 +1,583 @@
+export const SUPPORTED_LOCALES = ['en', 'fr', 'ar'];
+export const DEFAULT_LOCALE = 'en';
+
+export const LOCALE_OPTIONS = [
+  { code: 'en', shortLabel: 'EN', label: 'English', dir: 'ltr' },
+  { code: 'fr', shortLabel: 'FR', label: 'Français', dir: 'ltr' },
+  { code: 'ar', shortLabel: 'AR', label: 'العربية', dir: 'rtl' },
+];
+
+export function normalizeLocale(value) {
+  const lower = String(value || '').trim().toLowerCase();
+  if (SUPPORTED_LOCALES.includes(lower)) return lower;
+  return DEFAULT_LOCALE;
+}
+
+export function getLocaleDir(locale) {
+  return normalizeLocale(locale) === 'ar' ? 'rtl' : 'ltr';
+}
+
+export function getLocalizedField(entity, baseKey, locale = 'en') {
+  if (!entity) return '';
+  const lang = normalizeLocale(locale);
+  const suffix = lang === 'ar' ? 'Ar' : lang === 'fr' ? 'Fr' : 'En';
+  const primary = entity[`${baseKey}${suffix}`];
+  if (typeof primary === 'string' && primary.trim().length > 0) {
+    return primary;
+  }
+  const fallback = entity[`${baseKey}En`];
+  if (typeof fallback === 'string' && fallback.trim().length > 0) {
+    return fallback;
+  }
+  return '';
+}
+
+export const TRANSLATIONS = {
+  en: {
+    brand: {
+      subtitle: 'DIGITAL STORE',
+      logoAlt: 'Star Services logo',
+    },
+    nav: {
+      categoriesAria: 'Store categories',
+      all: 'All',
+      search: 'Search',
+      searchPlaceholder: 'Search Netflix, Spotify, Canva, games...',
+      searchAria: 'Search products',
+      openSearchAria: 'Open product search',
+      clearSearchAria: 'Clear or close search',
+      admin: 'Admin',
+      adminTitle: 'Admin Panel',
+      switchToLight: 'Switch to light mode',
+      switchToDark: 'Switch to dark mode',
+      cart: 'Cart',
+      openCartAria: 'Open shopping cart',
+      itemsUnit: 'items',
+      toggleMenuAria: 'Toggle category menu',
+      languageLabel: 'Language',
+      switchLanguageAria: 'Change language',
+    },
+    hero: {
+      sectionAria: 'App showcase and store categories',
+      appBarAria: 'Supported digital platforms',
+      categoryTabsAria: 'Product categories',
+      all: 'All',
+    },
+    catalog: {
+      eyebrow: 'DIGITAL CATALOG',
+      heading: 'Subscriptions & Gaming Accounts',
+      syncInventory: 'Sync Inventory',
+      syncInventoryAria: 'Sync live inventory',
+      showing: 'Showing',
+      productSingular: 'product',
+      productPlural: 'products',
+      queryLabel: 'Query:',
+      clearQueryAria: 'Clear search query',
+      sortLabel: 'Sort:',
+      sortAria: 'Sort products',
+      sortOptions: {
+        featured: 'Best Sellers',
+        'price-asc': 'Price: Low to High',
+        'price-desc': 'Price: High to Low',
+        newest: 'Newest Arrivals',
+      },
+      emptyTitle: 'No matching products found',
+      emptyDescription:
+        'Adjust your search query or reset active category filters to browse all Star Services subscriptions and gaming accounts.',
+      resetFilters: 'Reset All Filters',
+    },
+    product: {
+      fallbackCategory: 'Digital Access',
+      fallbackDescription:
+        'Verified digital access with instant PDF ticket and WhatsApp activation.',
+      inStockSuffix: 'in stock',
+      unavailable: 'Unavailable',
+      instantAccess: 'Instant Access',
+      addToCart: 'Add to Cart',
+      added: 'Added',
+      soldOut: 'Sold Out',
+      inCart: 'In Cart',
+      addMore: 'Add',
+      badges: {
+        new: 'New',
+        inStock: 'In Stock',
+        soldOut: 'Sold Out',
+      },
+    },
+    cart: {
+      drawerAria: 'Shopping cart drawer',
+      backToCartAria: 'Back to cart items',
+      closeCartAria: 'Close shopping cart',
+      titles: {
+        cart: 'Shopping Cart',
+        checkout: 'WhatsApp Order Checkout',
+        confirmation: 'Order Confirmed',
+      },
+      itemSingular: 'item',
+      itemPlural: 'items',
+      selectedSuffix: 'selected',
+      emptyTitle: 'Your cart is empty',
+      emptyDescription:
+        'Select products from the catalog to generate an order ticket and finalize directly via WhatsApp.',
+      exploreCatalog: 'Explore Catalog',
+      removeItemAria: 'Remove from cart',
+      decreaseQtyAria: 'Decrease quantity',
+      increaseQtyAria: 'Increase quantity',
+      eachShort: 'ea',
+      subtotal: 'Subtotal',
+      orderChannel: 'Order Channel',
+      whatsappDirect: 'WhatsApp Direct',
+      total: 'Total',
+      proceedCheckout: 'Proceed to WhatsApp Order',
+      continueShopping: 'Continue Shopping',
+      clearCart: 'Clear Cart',
+      form: {
+        nameLabel: 'Client Full Name *',
+        namePlaceholder: 'Alex Mercer',
+        phoneLabel: 'Client Phone / WhatsApp *',
+        phonePlaceholder: '+213 555 12 34 56',
+        emailLabel: 'Email Address (Optional)',
+        emailPlaceholder: 'you@domain.com',
+        noticeTitle: 'PDF Ticket & Direct WhatsApp Fulfillment',
+        noticeBody:
+          'No online payment is required. Placing your order generates a compact PDF receipt and sends it with your order details directly to our WhatsApp for instant fulfillment.',
+        placeOrder: 'Place Order via WhatsApp',
+        placingOrder: 'Placing Order...',
+        validationMissingFields:
+          'Please provide your full name and WhatsApp / phone number.',
+        validationEmptyCart: 'Your cart is empty.',
+        submitFailed: 'Order submission failed. Please try again.',
+      },
+      confirmation: {
+        orderPlaced: 'Order Placed Successfully',
+        ticketPrefix: 'TICKET #',
+        clientLabel: 'Client',
+        phoneLabel: 'Phone',
+        totalLabel: 'Order Total',
+        whatsappBadge: 'WHATSAPP DISPATCH',
+        whatsappHighlightTitle: 'Order Details & PDF Sent to WhatsApp',
+        whatsappHighlightBody:
+          'Your order details and generated PDF receipt ticket have been sent directly to our WhatsApp. Our team will message you shortly for instant fulfillment.',
+        whatsappSendingTitle: 'Sending Order Details & PDF to WhatsApp',
+        whatsappSendingBody:
+          'Your order details and generated PDF receipt ticket are being delivered automatically to our WhatsApp for instant fulfillment.',
+        whatsappRecordedTitle: 'Order & PDF Ticket Ready on WhatsApp',
+        whatsappRecordedBody:
+          'Your order details and generated PDF receipt have been queued for our WhatsApp team. You can also download your PDF receipt ticket below.',
+        checkDetailsSent: 'Order summary transmitted to WhatsApp',
+        checkPdfSent: 'Generated PDF receipt attached & delivered',
+        downloadPdf: 'Download PDF Receipt Ticket',
+        continueBrowsing: 'Continue Browsing',
+      },
+    },
+    footer: {
+      statement:
+        'All orders are processed and sent directly to our WhatsApp for instant fulfillment.',
+      statusActive: 'Instant Delivery Active',
+      socialAria: {
+        source: 'Source Repository',
+        portal: 'Developer Portal',
+        status: 'Global Status',
+        support: 'Direct Support',
+      },
+      categoriesHeading: 'Categories',
+      allProducts: 'All Products',
+      guaranteesHeading: 'Store Guarantees',
+      guarantees: [
+        'Instant Digital Delivery',
+        'Full Period Warranty',
+        'Instant PDF Order Tickets',
+        'Direct WhatsApp Support',
+      ],
+      dealsHeading: 'Deals & Restocks',
+      dealsDescription:
+        'Get notified on new gaming accounts, subscription drops, and limited-time DZD offers.',
+      emailPlaceholder: 'you@email.com',
+      emailAria: 'Email for store alerts',
+      subscribe: 'Subscribe',
+      subscribed: 'Subscribed',
+      rightsReserved: 'All rights reserved.',
+      verifiedChecksums: 'Verified Digital Access',
+      directWhatsapp: 'Direct WhatsApp Fulfillment',
+    },
+    whatsappOrder: {
+      newOrder: 'New Order Received',
+      orderId: 'Order ID',
+      clientInfo: 'Client Information',
+      name: 'Name',
+      phone: 'Phone',
+      email: 'Email',
+      items: 'Items',
+      total: 'Total',
+      pdfReceipt: 'PDF Receipt',
+      status: 'Status',
+      fallbackProduct: 'Product',
+    },
+  },
+  fr: {
+    brand: {
+      subtitle: 'BOUTIQUE DIGITALE',
+      logoAlt: 'Logo Star Services',
+    },
+    nav: {
+      categoriesAria: 'Catégories de la boutique',
+      all: 'Tout',
+      search: 'Rechercher',
+      searchPlaceholder: 'Rechercher Netflix, Spotify, Canva, jeux...',
+      searchAria: 'Rechercher des produits',
+      openSearchAria: 'Ouvrir la recherche',
+      clearSearchAria: 'Effacer ou fermer la recherche',
+      admin: 'Admin',
+      adminTitle: 'Panneau Admin',
+      switchToLight: 'Passer en mode clair',
+      switchToDark: 'Passer en mode sombre',
+      cart: 'Panier',
+      openCartAria: 'Ouvrir le panier',
+      itemsUnit: 'articles',
+      toggleMenuAria: 'Afficher le menu des catégories',
+      languageLabel: 'Langue',
+      switchLanguageAria: 'Changer de langue',
+    },
+    hero: {
+      sectionAria: 'Applications et catégories de la boutique',
+      appBarAria: 'Plateformes numériques disponibles',
+      categoryTabsAria: 'Catégories de produits',
+      all: 'Tout',
+    },
+    catalog: {
+      eyebrow: 'CATALOGUE NUMÉRIQUE',
+      heading: 'Abonnements & Comptes Gaming',
+      syncInventory: 'Actualiser le stock',
+      syncInventoryAria: 'Actualiser le stock en direct',
+      showing: 'Affichage de',
+      productSingular: 'produit',
+      productPlural: 'produits',
+      queryLabel: 'Recherche :',
+      clearQueryAria: 'Effacer la recherche',
+      sortLabel: 'Trier :',
+      sortAria: 'Trier les produits',
+      sortOptions: {
+        featured: 'Meilleures ventes',
+        'price-asc': 'Prix : croissant',
+        'price-desc': 'Prix : décroissant',
+        newest: 'Nouveautés',
+      },
+      emptyTitle: 'Aucun produit correspondant',
+      emptyDescription:
+        'Modifiez votre recherche ou réinitialisez les filtres pour parcourir tous les abonnements et comptes gaming Star Services.',
+      resetFilters: 'Réinitialiser les filtres',
+    },
+    product: {
+      fallbackCategory: 'Accès Numérique',
+      fallbackDescription:
+        'Accès numérique vérifié avec ticket PDF instantané et activation via WhatsApp.',
+      inStockSuffix: 'en stock',
+      unavailable: 'Indisponible',
+      instantAccess: 'Accès Instantané',
+      addToCart: 'Ajouter au panier',
+      added: 'Ajouté',
+      soldOut: 'Rupture',
+      inCart: 'Dans le panier',
+      addMore: 'Ajouter',
+      badges: {
+        new: 'Nouveau',
+        inStock: 'En stock',
+        soldOut: 'Rupture',
+      },
+    },
+    cart: {
+      drawerAria: 'Panier d’achat',
+      backToCartAria: 'Retour au panier',
+      closeCartAria: 'Fermer le panier',
+      titles: {
+        cart: 'Votre Panier',
+        checkout: 'Commande via WhatsApp',
+        confirmation: 'Commande Confirmée',
+      },
+      itemSingular: 'article',
+      itemPlural: 'articles',
+      selectedSuffix: 'sélectionné(s)',
+      emptyTitle: 'Votre panier est vide',
+      emptyDescription:
+        'Sélectionnez des produits dans le catalogue pour générer un ticket PDF et finaliser directement sur WhatsApp.',
+      exploreCatalog: 'Parcourir le catalogue',
+      removeItemAria: 'Retirer du panier',
+      decreaseQtyAria: 'Diminuer la quantité',
+      increaseQtyAria: 'Augmenter la quantité',
+      eachShort: '/u',
+      subtotal: 'Sous-total',
+      orderChannel: 'Canal de commande',
+      whatsappDirect: 'WhatsApp Direct',
+      total: 'Total',
+      proceedCheckout: 'Commander via WhatsApp',
+      continueShopping: 'Continuer les achats',
+      clearCart: 'Vider le panier',
+      form: {
+        nameLabel: 'Nom complet du client *',
+        namePlaceholder: 'Karim Benali',
+        phoneLabel: 'Téléphone / WhatsApp *',
+        phonePlaceholder: '+213 555 12 34 56',
+        emailLabel: 'Adresse e-mail (Optionnel)',
+        emailPlaceholder: 'vous@domaine.com',
+        noticeTitle: 'Ticket PDF & Traitement Direct sur WhatsApp',
+        noticeBody:
+          'Aucun paiement en ligne n’est requis. Votre commande génère un reçu PDF compact envoyé automatiquement avec vos détails sur notre WhatsApp pour un traitement instantané.',
+        placeOrder: 'Valider sur WhatsApp',
+        placingOrder: 'Envoi de la commande...',
+        validationMissingFields:
+          'Veuillez renseigner votre nom complet et votre numéro WhatsApp / téléphone.',
+        validationEmptyCart: 'Votre panier est vide.',
+        submitFailed: 'Échec de l’envoi de la commande. Veuillez réessayer.',
+      },
+      confirmation: {
+        orderPlaced: 'Commande Validée avec Succès',
+        ticketPrefix: 'TICKET #',
+        clientLabel: 'Client',
+        phoneLabel: 'Téléphone',
+        totalLabel: 'Total de la commande',
+        whatsappBadge: 'ENVOI WHATSAPP',
+        whatsappHighlightTitle: 'Détails & Reçu PDF Envoyés sur WhatsApp',
+        whatsappHighlightBody:
+          'Les détails de votre commande ainsi que le reçu PDF généré ont été envoyés directement sur notre WhatsApp. Notre équipe vous contactera immédiatement pour la livraison.',
+        whatsappSendingTitle: 'Envoi des détails et du PDF sur WhatsApp',
+        whatsappSendingBody:
+          'Les détails de votre commande et votre reçu PDF sont en cours d’envoi automatique vers notre WhatsApp pour un traitement instantané.',
+        whatsappRecordedTitle: 'Commande & Ticket PDF Prêts pour WhatsApp',
+        whatsappRecordedBody:
+          'Les détails de votre commande et le reçu PDF généré ont été transmis à notre équipe WhatsApp. Vous pouvez également télécharger votre ticket ci-dessous.',
+        checkDetailsSent: 'Récapitulatif de commande transmis sur WhatsApp',
+        checkPdfSent: 'Ticket de caisse PDF généré et envoyé',
+        downloadPdf: 'Télécharger le Ticket PDF',
+        continueBrowsing: 'Continuer la navigation',
+      },
+    },
+    footer: {
+      statement:
+        'Toutes les commandes sont traitées et envoyées directement sur notre WhatsApp pour un traitement instantané.',
+      statusActive: 'Livraison Instantanée Active',
+      socialAria: {
+        source: 'Dépôt source',
+        portal: 'Portail API',
+        status: 'Statut global',
+        support: 'Support direct',
+      },
+      categoriesHeading: 'Catégories',
+      allProducts: 'Tous les produits',
+      guaranteesHeading: 'Garanties Boutique',
+      guarantees: [
+        'Livraison Numérique Instantanée',
+        'Garantie sur Toute la Durée',
+        'Tickets PDF Instantanés',
+        'Support Direct WhatsApp',
+      ],
+      dealsHeading: 'Offres & Réassorts',
+      dealsDescription:
+        'Recevez nos alertes sur les nouveaux comptes gaming, abonnements et offres exclusives en DZD.',
+      emailPlaceholder: 'vous@email.com',
+      emailAria: 'E-mail pour les alertes boutique',
+      subscribe: 'S’abonner',
+      subscribed: 'Abonné',
+      rightsReserved: 'Tous droits réservés.',
+      verifiedChecksums: 'Accès Numériques Vérifiés',
+      directWhatsapp: 'Traitement Direct WhatsApp',
+    },
+    whatsappOrder: {
+      newOrder: 'Nouvelle Commande Reçue',
+      orderId: 'Commande ID',
+      clientInfo: 'Informations Client',
+      name: 'Nom',
+      phone: 'Téléphone',
+      email: 'E-mail',
+      items: 'Articles',
+      total: 'Total',
+      pdfReceipt: 'Reçu PDF',
+      status: 'Statut',
+      fallbackProduct: 'Produit',
+    },
+  },
+  ar: {
+    brand: {
+      subtitle: 'المتجر الرقمي',
+      logoAlt: 'شعار Star Services',
+    },
+    nav: {
+      categoriesAria: 'أقسام المتجر',
+      all: 'الكل',
+      search: 'بحث',
+      searchPlaceholder: 'ابحث عن نتفليكس، سبوتيفاي، كانفا، ألعاب...',
+      searchAria: 'البحث في المنتجات',
+      openSearchAria: 'فتح البحث عن المنتجات',
+      clearSearchAria: 'مسح أو إغلاق البحث',
+      admin: 'الإدارة',
+      adminTitle: 'لوحة التحكم',
+      switchToLight: 'التبديل إلى الوضع الفاتح',
+      switchToDark: 'التبديل إلى الوضع الداكن',
+      cart: 'السلة',
+      openCartAria: 'فتح سلة التسوق',
+      itemsUnit: 'منتجات',
+      toggleMenuAria: 'فتح قائمة الأقسام',
+      languageLabel: 'اللغة',
+      switchLanguageAria: 'تغيير اللغة',
+    },
+    hero: {
+      sectionAria: 'المنصات المتوفرة وأقسام المتجر',
+      appBarAria: 'المنصات الرقمية المدعومة',
+      categoryTabsAria: 'تصنيفات المنتجات',
+      all: 'الكل',
+    },
+    catalog: {
+      eyebrow: 'الكتالوج الرقمي',
+      heading: 'الاشتراكات وحسابات الألعاب',
+      syncInventory: 'تحديث المخزون',
+      syncInventoryAria: 'تحديث المخزون المباشر',
+      showing: 'عرض',
+      productSingular: 'منتج',
+      productPlural: 'منتجات',
+      queryLabel: 'البحث:',
+      clearQueryAria: 'مسح البحث',
+      sortLabel: 'الترتيب:',
+      sortAria: 'ترتيب المنتجات',
+      sortOptions: {
+        featured: 'الأكثر مبيعاً',
+        'price-asc': 'السعر: من الأقل إلى الأعلى',
+        'price-desc': 'السعر: من الأعلى إلى الأقل',
+        newest: 'الأحدث وصولاً',
+      },
+      emptyTitle: 'لم يتم العثور على منتجات مطابقة',
+      emptyDescription:
+        'قم بتعديل عبارة البحث أو إعادة ضبط التصنيفات لاستعراض جميع اشتراكات وحسابات ألعاب Star Services.',
+      resetFilters: 'إعادة ضبط الفلاتر',
+    },
+    product: {
+      fallbackCategory: 'وصول رقمي',
+      fallbackDescription:
+        'اشتراك رقمي موثق مع إيصال PDF فوري وتفعيل مباشر عبر واتساب.',
+      inStockSuffix: 'متوفر',
+      unavailable: 'غير متوفر',
+      instantAccess: 'تسليم فوري',
+      addToCart: 'أضف إلى السلة',
+      added: 'تمت الإضافة',
+      soldOut: 'نفذت الكمية',
+      inCart: 'في السلة',
+      addMore: 'إضافة',
+      badges: {
+        new: 'جديد',
+        inStock: 'متوفر',
+        soldOut: 'نفذت الكمية',
+      },
+    },
+    cart: {
+      drawerAria: 'سلة التسوق',
+      backToCartAria: 'العودة إلى السلة',
+      closeCartAria: 'إغلاق السلة',
+      titles: {
+        cart: 'سلة التسوق',
+        checkout: 'تأكيد الطلب عبر واتساب',
+        confirmation: 'تم تأكيد الطلب',
+      },
+      itemSingular: 'منتج',
+      itemPlural: 'منتجات',
+      selectedSuffix: 'مختارة',
+      emptyTitle: 'سلة التسوق فارغة',
+      emptyDescription:
+        'اختر المنتجات من الكتالوج لإصدار إيصال الطلب وإرساله مباشرة عبر واتساب.',
+      exploreCatalog: 'تصفح المنتجات',
+      removeItemAria: 'حذف من السلة',
+      decreaseQtyAria: 'تقليل الكمية',
+      increaseQtyAria: 'زيادة الكمية',
+      eachShort: 'للقطعة',
+      subtotal: 'المجموع الفرعي',
+      orderChannel: 'قناة الطلب',
+      whatsappDirect: 'واتساب مباشر',
+      total: 'الإجمالي',
+      proceedCheckout: 'متابعة الطلب عبر واتساب',
+      continueShopping: 'مواصلة التسوق',
+      clearCart: 'إفراغ السلة',
+      form: {
+        nameLabel: 'الاسم الكامل للعميل *',
+        namePlaceholder: 'أمين بن علي',
+        phoneLabel: 'رقم الهاتف / واتساب *',
+        phonePlaceholder: '+213 555 12 34 56',
+        emailLabel: 'البريد الإلكتروني (اختياري)',
+        emailPlaceholder: 'you@domain.com',
+        noticeTitle: 'إيصال PDF وتنفيذ فوري عبر واتساب',
+        noticeBody:
+          'لا يتطلب الدفع عبر الإنترنت. عند تأكيد الطلب يتم إنشاء إيصال PDF وإرساله مع تفاصيل طلبك مباشرة إلى واتساب الخاص بنا للتنفيذ الفوري.',
+        placeOrder: 'تأكيد الطلب عبر واتساب',
+        placingOrder: 'جاري إرسال الطلب...',
+        validationMissingFields:
+          'يرجى إدخال الاسم الكامل ورقم الهاتف / واتساب.',
+        validationEmptyCart: 'سلة التسوق فارغة.',
+        submitFailed: 'تعذر إرسال الطلب. يرجى المحاولة مرة أخرى.',
+      },
+      confirmation: {
+        orderPlaced: 'تم استلام طلبك بنجاح',
+        ticketPrefix: 'رقم التذكرة #',
+        clientLabel: 'العميل',
+        phoneLabel: 'الهاتف',
+        totalLabel: 'إجمالي الطلب',
+        whatsappBadge: 'إرسال واتساب',
+        whatsappHighlightTitle: 'تم إرسال تفاصيل الطلب وإيصال PDF إلى واتساب',
+        whatsappHighlightBody:
+          'تم إرسال تفاصيل طلبك وملف إيصال PDF تلقائياً إلى واتساب الخاص بنا. سيتواصل معك فريقنا فوراً لإتمام التفعيل والتسليم.',
+        whatsappSendingTitle: 'جاري إرسال تفاصيل الطلب وملف PDF إلى واتساب',
+        whatsappSendingBody:
+          'يتم الآن إرسال تفاصيل طلبك وإيصال PDF تلقائياً إلى واتساب الخاص بنا للتنفيذ الفوري.',
+        whatsappRecordedTitle: 'تم تجهيز الطلب وإيصال PDF لواتساب',
+        whatsappRecordedBody:
+          'تم تسجيل تفاصيل طلبك وإيصال PDF بنجاح لفريقنا على واتساب. يمكنك أيضاً تحميل نسخة الإيصال أدناه.',
+        checkDetailsSent: 'تم إرسال ملخص الطلب إلى واتساب',
+        checkPdfSent: 'تم إنشاء وإرسال إيصال الطلب بصيغة PDF',
+        downloadPdf: 'تحميل إيصال الطلب (PDF)',
+        continueBrowsing: 'مواصلة التصفح',
+      },
+    },
+    footer: {
+      statement:
+        'تتم معالجة جميع الطلبات وإرسالها مباشرة إلى واتساب الخاص بنا للتنفيذ الفوري.',
+      statusActive: 'التسليم الفوري مفعل',
+      socialAria: {
+        source: 'المستودع',
+        portal: 'بوابة المطورين',
+        status: 'حالة الخدمة',
+        support: 'الدعم المباشر',
+      },
+      categoriesHeading: 'الأقسام',
+      allProducts: 'جميع المنتجات',
+      guaranteesHeading: 'ضمانات المتجر',
+      guarantees: [
+        'تسليم رقمي فوري',
+        'ضمان كامل طوال المدة',
+        'إيصالات طلب PDF فورية',
+        'دعم مباشر عبر واتساب',
+      ],
+      dealsHeading: 'العروض والتجديدات',
+      dealsDescription:
+        'اشترك لتصلك إشعارات حسابات الألعاب الجديدة والاشتراكات وعروض الدينار الجزائري الحصرية.',
+      emailPlaceholder: 'you@email.com',
+      emailAria: 'البريد الإلكتروني للإشعارات',
+      subscribe: 'اشتراك',
+      subscribed: 'تم الاشتراك',
+      rightsReserved: 'جميع الحقوق محفوظة.',
+      verifiedChecksums: 'اشتراكات رقمية موثقة',
+      directWhatsapp: 'تنفيذ مباشر عبر واتساب',
+    },
+    whatsappOrder: {
+      newOrder: 'طلب جديد وارد',
+      orderId: 'رقم الطلب',
+      clientInfo: 'معلومات العميل',
+      name: 'الاسم',
+      phone: 'الهاتف',
+      email: 'البريد الإلكتروني',
+      items: 'المنتجات',
+      total: 'الإجمالي',
+      pdfReceipt: 'إيصال PDF',
+      status: 'الحالة',
+      fallbackProduct: 'منتج',
+    },
+  },
+};
+
+export function getDictionary(locale) {
+  return TRANSLATIONS[normalizeLocale(locale)] || TRANSLATIONS[DEFAULT_LOCALE];
+}
