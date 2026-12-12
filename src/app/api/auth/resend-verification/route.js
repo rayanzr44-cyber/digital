@@ -92,20 +92,27 @@ export async function POST(request) {
       requestOrigin = '';
     }
 
-    const mailResult = await sendVerificationEmail(
-      client.email,
-      client.username,
-      verificationToken,
-      { locale, requestOrigin }
-    );
+    // Strictly await SMTP dispatch BEFORE returning NextResponse (required on Vercel Serverless)
+    try {
+      await sendVerificationEmail(
+        client.email,
+        client.username,
+        verificationToken,
+        { locale, requestOrigin }
+      );
+    } catch (mailErr) {
+      console.error('MAILER ERROR during resend-verification:', mailErr);
+      const isNotConfigured = mailErr?.code === 'MAIL_NOT_CONFIGURED';
+      const errCode = isNotConfigured
+        ? 'MAIL_NOT_CONFIGURED'
+        : 'EMAIL_SEND_FAILED';
 
-    if (!mailResult.sent) {
       return NextResponse.json(
         {
-          code: 'MAIL_NOT_CONFIGURED',
-          error: getAuthErrorMessage('MAIL_NOT_CONFIGURED', locale),
+          code: errCode,
+          error: getAuthErrorMessage(errCode, locale),
         },
-        { status: 503 }
+        { status: isNotConfigured ? 503 : 502 }
       );
     }
 

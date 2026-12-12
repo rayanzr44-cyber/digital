@@ -23,7 +23,9 @@ const AUTH_ERROR_MESSAGES = {
     RESEND_SUCCESS:
       'A new verification email has been sent. Please check your Gmail inbox (and Spam folder).',
     MAIL_NOT_CONFIGURED:
-      'Account saved, but email delivery could not be completed right now. Please try resending in a moment.',
+      'Email verification service is not configured (missing GMAIL_USER or GMAIL_APP_PASSWORD). Please contact support.',
+    EMAIL_SEND_FAILED:
+      'Account was saved, but Gmail could not send the verification email. Please check your email address or click Resend Verification Email.',
     ALREADY_VERIFIED: 'This account is already verified. You can sign in now.',
     ACCOUNT_NOT_FOUND: 'No pending account found for that username or email.',
     INVALID_CREDENTIALS: 'Incorrect username/email or password.',
@@ -54,7 +56,9 @@ const AUTH_ERROR_MESSAGES = {
     RESEND_SUCCESS:
       'Un nouvel email de vérification vient d’être envoyé. Vérifiez votre boîte Gmail (ainsi que les spams).',
     MAIL_NOT_CONFIGURED:
-      'Compte enregistré, mais l’envoi de l’email a échoué temporairement. Réessayez le renvoi dans un instant.',
+      'Le service de vérification Gmail n’est pas configuré (GMAIL_USER ou GMAIL_APP_PASSWORD manquant).',
+    EMAIL_SEND_FAILED:
+      'Compte enregistré, mais l’envoi de l’e-mail de vérification via Gmail a échoué. Vérifiez votre adresse ou cliquez sur Renvoyer l’e-mail de vérification.',
     ALREADY_VERIFIED:
       'Ce compte est déjà vérifié. Vous pouvez vous connecter.',
     ACCOUNT_NOT_FOUND:
@@ -86,7 +90,9 @@ const AUTH_ERROR_MESSAGES = {
     RESEND_SUCCESS:
       'تم إرسال رابط تفعيل جديد إلى بريدك الإلكتروني. يرجى التحقق من صندوق الوارد في Gmail.',
     MAIL_NOT_CONFIGURED:
-      'تم حفظ الحساب، ولكن تعذر إرسال رسالة التفعيل حالياً. يرجى إعادة المحاولة بعد لحظات.',
+      'خدمة التحقق عبر Gmail غير مفعلة حالياً (يرجى ضبط GMAIL_USER و GMAIL_APP_PASSWORD).',
+    EMAIL_SEND_FAILED:
+      'تم حفظ الحساب، ولكن تعذر إرسال رسالة التحقق عبر Gmail. يرجى التأكد من البريد الإلكتروني أو الضغط على إعادة إرسال رسالة التحقق.',
     ALREADY_VERIFIED: 'هذا الحساب مفعل بالفعل. يمكنك تسجيل الدخول الآن.',
     ACCOUNT_NOT_FOUND:
       'لم يتم العثور على حساب بانتظار التفعيل بهذا الاسم أو البريد الإلكتروني.',

@@ -191,6 +191,9 @@ export function UnifiedAuthCard({
         }
       } catch (err) {
         setErrorMsg(err?.message || 'Registration failed');
+        if (err?.requiresVerification) {
+          setPendingVerifyTarget(err.email || trimmedEmail);
+        }
       } finally {
         setSubmitting(false);
       }

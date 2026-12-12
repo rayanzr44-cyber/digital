@@ -16,10 +16,10 @@ export const dynamic = 'force-dynamic';
 /**
  * Public Client Registration (`POST /api/client/register`):
  * - Strictly whitelists ONLY `username`, `email`, and `password` (ignoring `role`, `isAdmin`, `accountType`).
- * - Creates the `Client` with `isVerified: false` and a 32-byte hex `verificationToken`.
- * - Immediately calls `sendVerificationEmail(toEmail, username, token)` via Nodemailer Gmail SMTP.
- * - Returns localized AR/EN/FR confirmation:
- *   "Account created! Please check your Gmail inbox to verify your account before logging in."
+ * - Creates (or refreshes if unverified) the `Client` with `isVerified: false` and a 32-byte hex `verificationToken`.
+ * - Strictly `await`s `sendVerificationEmail(...)` BEFORE returning `NextResponse` so Vercel Serverless
+ *   never terminates the SMTP handshake prematurely.
+ * - Logs and returns a clear error status (502 / 503) if `sendVerificationEmail` throws so it never fails silently.
  */
 export async function POST(request) {
   let locale = resolveRequestLocale(request);
@@ -91,11 +91,11 @@ export async function POST(request) {
     const [clientByUsername, clientByEmail, staffCollision] = await Promise.all([
       prisma.client.findFirst({
         where: { username: { equals: rawUsername, mode: 'insensitive' } },
-        select: { id: true },
+        select: { id: true, isVerified: true, email: true },
       }),
       prisma.client.findFirst({
         where: { email: { equals: rawEmail, mode: 'insensitive' } },
-        select: { id: true },
+        select: { id: true, isVerified: true, username: true },
       }),
       prisma.user.findFirst({
         where: {
@@ -109,45 +109,66 @@ export async function POST(request) {
       }),
     ]);
 
-    if (
-      clientByEmail ||
-      (staffCollision &&
-        staffCollision.email?.toLowerCase() === rawEmail.toLowerCase())
-    ) {
-      return NextResponse.json(
-        {
-          code: 'EMAIL_TAKEN',
-          error: getAuthErrorMessage('EMAIL_TAKEN', locale),
-        },
-        { status: 409 }
-      );
-    }
+    // Allow retrying registration when the exact same unverified client account is retrying email delivery
+    const isSameUnverifiedRetry =
+      clientByEmail &&
+      clientByUsername &&
+      clientByEmail.id === clientByUsername.id &&
+      clientByEmail.isVerified === false &&
+      !staffCollision;
 
-    if (clientByUsername || staffCollision) {
-      return NextResponse.json(
-        {
-          code: 'USERNAME_TAKEN',
-          error: getAuthErrorMessage('USERNAME_TAKEN', locale),
-        },
-        { status: 409 }
-      );
+    if (!isSameUnverifiedRetry) {
+      if (
+        clientByEmail ||
+        (staffCollision &&
+          staffCollision.email?.toLowerCase() === rawEmail.toLowerCase())
+      ) {
+        return NextResponse.json(
+          {
+            code: 'EMAIL_TAKEN',
+            error: getAuthErrorMessage('EMAIL_TAKEN', locale),
+          },
+          { status: 409 }
+        );
+      }
+
+      if (clientByUsername || staffCollision) {
+        return NextResponse.json(
+          {
+            code: 'USERNAME_TAKEN',
+            error: getAuthErrorMessage('USERNAME_TAKEN', locale),
+          },
+          { status: 409 }
+        );
+      }
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
     const verificationToken = crypto.randomBytes(32).toString('hex');
 
-    const createdClient = await prisma.client.create({
-      data: {
-        username: rawUsername,
-        email: rawEmail,
-        passwordHash,
-        isVerified: false,
-        verificationToken,
-        visitCount: 1,
-        lastVisitAt: new Date(),
-      },
-      select: PUBLIC_CLIENT_SELECT,
-    });
+    const savedClient = isSameUnverifiedRetry
+      ? await prisma.client.update({
+          where: { id: clientByEmail.id },
+          data: {
+            passwordHash,
+            verificationToken,
+            isVerified: false,
+            lastVisitAt: new Date(),
+          },
+          select: PUBLIC_CLIENT_SELECT,
+        })
+      : await prisma.client.create({
+          data: {
+            username: rawUsername,
+            email: rawEmail,
+            passwordHash,
+            isVerified: false,
+            verificationToken,
+            visitCount: 1,
+            lastVisitAt: new Date(),
+          },
+          select: PUBLIC_CLIENT_SELECT,
+        });
 
     let requestOrigin = '';
     try {
@@ -156,19 +177,43 @@ export async function POST(request) {
       requestOrigin = '';
     }
 
-    const mailResult = await sendVerificationEmail(
-      createdClient.email,
-      createdClient.username,
-      verificationToken,
-      { locale, requestOrigin }
-    );
+    // Strictly await SMTP dispatch BEFORE returning NextResponse (required on Vercel Serverless)
+    try {
+      await sendVerificationEmail(
+        savedClient.email,
+        savedClient.username,
+        verificationToken,
+        { locale, requestOrigin }
+      );
+    } catch (mailErr) {
+      console.error('MAILER ERROR during client registration:', mailErr);
+      const isNotConfigured = mailErr?.code === 'MAIL_NOT_CONFIGURED';
+      const errCode = isNotConfigured
+        ? 'MAIL_NOT_CONFIGURED'
+        : 'EMAIL_SEND_FAILED';
+
+      return NextResponse.json(
+        {
+          code: errCode,
+          requiresVerification: true,
+          emailSent: false,
+          email: savedClient.email,
+          username: savedClient.username,
+          error: getAuthErrorMessage(errCode, locale),
+        },
+        {
+          status: isNotConfigured ? 503 : 502,
+          headers: { 'Cache-Control': 'no-store, max-age=0' },
+        }
+      );
+    }
 
     return NextResponse.json(
       {
         requiresVerification: true,
-        emailSent: mailResult.sent,
-        email: createdClient.email,
-        username: createdClient.username,
+        emailSent: true,
+        email: savedClient.email,
+        username: savedClient.username,
         message: getAuthErrorMessage('VERIFICATION_SENT', locale),
       },
       {

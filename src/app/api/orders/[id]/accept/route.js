@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { canUserHandleMessages, requireApiAuth } from '@/lib/apiAuth';
+import { notifyClient } from '@/lib/mailer';
 
 export const dynamic = 'force-dynamic';
 
@@ -74,6 +75,13 @@ export async function POST(request, { params }) {
     const updatedOrder = await prisma.order.findUnique({
       where: { id },
       include: {
+        client: {
+          select: {
+            id: true,
+            username: true,
+            email: true,
+          },
+        },
         items: {
           include: {
             product: true,
@@ -92,6 +100,34 @@ export async function POST(request, { params }) {
         },
       },
     });
+
+    const recipientEmail =
+      updatedOrder?.client?.email || updatedOrder?.customerEmail || '';
+    if (recipientEmail) {
+      let requestOrigin = '';
+      try {
+        requestOrigin = new URL(request.url).origin;
+      } catch {
+        requestOrigin = '';
+      }
+
+      // Strictly await email notification BEFORE returning NextResponse on Vercel Serverless
+      try {
+        await notifyClient({
+          toEmail: recipientEmail,
+          username:
+            updatedOrder?.customerName ||
+            updatedOrder?.client?.username ||
+            'Client',
+          orderId: updatedOrder.id,
+          eventType: 'accepted',
+          sellerName: session.user.name || 'Star Services',
+          requestOrigin,
+        });
+      } catch (mailErr) {
+        console.error('MAILER ERROR notifying client on order accept:', mailErr);
+      }
+    }
 
     return NextResponse.json(updatedOrder, { status: 200 });
   } catch (error) {

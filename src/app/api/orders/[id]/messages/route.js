@@ -4,6 +4,7 @@ import {
   canUserHandleMessages,
   getAuthenticatedSession,
 } from '@/lib/apiAuth';
+import { notifyClient } from '@/lib/mailer';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -294,7 +295,14 @@ export async function POST(request, { params }) {
         id: true,
         status: true,
         customerName: true,
+        customerEmail: true,
         assignedToId: true,
+        client: {
+          select: {
+            username: true,
+            email: true,
+          },
+        },
       },
     });
 
@@ -367,6 +375,39 @@ export async function POST(request, { params }) {
         isRead: false,
       },
     });
+
+    if (senderRole === 'SELLER') {
+      const recipientEmail =
+        order.client?.email || order.customerEmail || '';
+      if (recipientEmail) {
+        let requestOrigin = '';
+        try {
+          requestOrigin = new URL(request.url).origin;
+        } catch {
+          requestOrigin = '';
+        }
+
+        // Strictly await email notification BEFORE returning NextResponse on Vercel Serverless
+        try {
+          await notifyClient({
+            toEmail: recipientEmail,
+            username:
+              order.customerName || order.client?.username || 'Client',
+            orderId: order.id,
+            eventType: 'message',
+            sellerName,
+            previewText:
+              rawContent ||
+              (attachmentCheck.attachmentName
+                ? `Attachment: ${attachmentCheck.attachmentName}`
+                : ''),
+            requestOrigin,
+          });
+        } catch (mailErr) {
+          console.error('MAILER ERROR notifying client on seller message:', mailErr);
+        }
+      }
+    }
 
     return NextResponse.json(createdMessage, { status: 201 });
   } catch (error) {

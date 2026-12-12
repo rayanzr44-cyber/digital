@@ -158,6 +158,8 @@ export function ClientAuthProvider({ children }) {
           payload?.error || `Registration failed (HTTP ${res.status})`
         );
         regError.code = payload?.code || null;
+        regError.requiresVerification = Boolean(payload?.requiresVerification);
+        regError.email = payload?.email || email || '';
         throw regError;
       }
 
