@@ -19,7 +19,7 @@ const AUTH_ERROR_MESSAGES = {
     EMAIL_NOT_VERIFIED:
       'Your account is not verified yet. Please check your Gmail inbox and click the verification link to activate your account.',
     VERIFICATION_SENT:
-      'Account created! Please check your Gmail inbox and click the verification link to activate your account.',
+      'Account created! Please check your Gmail inbox to verify your account before logging in.',
     RESEND_SUCCESS:
       'A new verification email has been sent. Please check your Gmail inbox (and Spam folder).',
     MAIL_NOT_CONFIGURED:
@@ -50,7 +50,7 @@ const AUTH_ERROR_MESSAGES = {
     EMAIL_NOT_VERIFIED:
       'Votre compte n’est pas encore vérifié. Veuillez consulter votre boîte Gmail et cliquer sur le lien de confirmation.',
     VERIFICATION_SENT:
-      'Compte créé ! Consultez votre boîte Gmail et cliquez sur le lien de vérification pour activer votre compte.',
+      'Compte créé ! Veuillez vérifier votre boîte de réception Gmail pour activer votre compte avant de vous connecter.',
     RESEND_SUCCESS:
       'Un nouvel email de vérification vient d’être envoyé. Vérifiez votre boîte Gmail (ainsi que les spams).',
     MAIL_NOT_CONFIGURED:
@@ -82,7 +82,7 @@ const AUTH_ERROR_MESSAGES = {
     EMAIL_NOT_VERIFIED:
       'لم يتم تفعيل حسابك بعد. يرجى التحقق من بريد Gmail الخاص بك والضغط على رابط التفعيل.',
     VERIFICATION_SENT:
-      'تم إنشاء الحساب بنجاح! يرجى فتح صندوق الوارد في Gmail والضغط على رابط التفعيل لتنشيط حسابك.',
+      'تم إنشاء الحساب! يرجى التحقق من صندوق الوارد في Gmail لتفعيل حسابك قبل تسجيل الدخول.',
     RESEND_SUCCESS:
       'تم إرسال رابط تفعيل جديد إلى بريدك الإلكتروني. يرجى التحقق من صندوق الوارد في Gmail.',
     MAIL_NOT_CONFIGURED:

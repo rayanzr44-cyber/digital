@@ -77,7 +77,7 @@ export async function getAuthenticatedClient(request = null) {
     if (payload?.sub && payload.accountType === 'CLIENT') {
       try {
         const client = await queryClientWithRetry(payload.sub);
-        if (!client) continue;
+        if (!client || !client.isVerified) continue;
         return {
           ...client,
           accountType: 'CLIENT',

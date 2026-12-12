@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { sendClientVerificationEmail } from '@/lib/mailer';
+import { sendVerificationEmail } from '@/lib/mailer';
 import {
   getAuthErrorMessage,
   resolveRequestLocale,
@@ -90,13 +90,12 @@ export async function POST(request) {
       requestOrigin = '';
     }
 
-    const mailResult = await sendClientVerificationEmail({
-      to: client.email,
-      username: client.username,
-      token: verificationToken,
-      locale,
-      requestOrigin,
-    });
+    const mailResult = await sendVerificationEmail(
+      client.email,
+      client.username,
+      verificationToken,
+      { locale, requestOrigin }
+    );
 
     if (!mailResult.sent) {
       return NextResponse.json(

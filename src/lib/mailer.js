@@ -4,10 +4,10 @@ import { normalizeLocale } from './i18n';
 const EMAIL_COPY = {
   en: {
     subject: 'Verify your Star Services account',
-    eyebrow: 'STAR SERVICES — ACCOUNT VERIFICATION',
+    eyebrow: 'STAR SERVICES — EMAIL VERIFICATION',
     heading: 'Confirm your email address',
     greeting: (name) => `Hello ${name},`,
-    body: 'Thank you for registering at Star Services. Click the button below to verify your email address and activate your client account.',
+    body: 'Thank you for creating an account with Star Services. Click the button below to verify your email address and activate your account before logging in.',
     cta: 'Verify My Account',
     fallbackLabel: 'Or open this verification link directly in your browser:',
     footer:
@@ -18,7 +18,7 @@ const EMAIL_COPY = {
     eyebrow: 'STAR SERVICES — VÉRIFICATION DU COMPTE',
     heading: 'Confirmez votre adresse e-mail',
     greeting: (name) => `Bonjour ${name},`,
-    body: 'Merci pour votre inscription sur Star Services. Cliquez sur le bouton ci-dessous pour vérifier votre adresse e-mail et activer votre compte client.',
+    body: 'Merci pour votre inscription sur Star Services. Cliquez sur le bouton ci-dessous pour vérifier votre adresse e-mail et activer votre compte avant de vous connecter.',
     cta: 'Vérifier mon compte',
     fallbackLabel: 'Ou ouvrez ce lien directement dans votre navigateur :',
     footer:
@@ -29,7 +29,7 @@ const EMAIL_COPY = {
     eyebrow: 'STAR SERVICES — تفعيل الحساب',
     heading: 'تأكيد البريد الإلكتروني',
     greeting: (name) => `مرحباً ${name}،`,
-    body: 'شكراً لتسجيلك في متجر Star Services. اضغط على الزر أدناه لتأكيد بريدك الإلكتروني وتفعيل حسابك فوراً.',
+    body: 'شكراً لإنشاء حسابك في متجر Star Services. اضغط على الزر أدناه لتأكيد بريدك الإلكتروني وتفعيل حسابك قبل تسجيل الدخول.',
     cta: 'تفعيل حسابي الآن',
     fallbackLabel: 'أو افتح رابط التفعيل مباشرة في المتصفح:',
     footer: 'إذا لم تقم بإنشاء حساب في Star Services، يمكنك تجاهل هذه الرسالة.',
@@ -37,23 +37,39 @@ const EMAIL_COPY = {
 };
 
 export function resolvePublicAppUrl(requestOrigin = '') {
-  const configured = String(process.env.NEXT_PUBLIC_APP_URL || '').trim();
-  if (configured) {
-    return configured.replace(/\/+$/, '');
+  const configured = String(process.env.NEXT_PUBLIC_APP_URL || '')
+    .trim()
+    .replace(/\/+$/, '');
+  const cleanOrigin = String(requestOrigin || '').trim().replace(/\/+$/, '');
+
+  // If deployed on HTTPS (e.g. Vercel) while NEXT_PUBLIC_APP_URL still points to localhost, prefer the live HTTPS origin
+  if (
+    configured &&
+    !(
+      /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(configured) &&
+      cleanOrigin.startsWith('https://')
+    )
+  ) {
+    return configured;
   }
-  if (requestOrigin) {
-    return String(requestOrigin).trim().replace(/\/+$/, '');
+
+  if (cleanOrigin) {
+    return cleanOrigin;
   }
-  const nextAuthUrl = String(process.env.NEXTAUTH_URL || '').trim();
+
+  const nextAuthUrl = String(process.env.NEXTAUTH_URL || '')
+    .trim()
+    .replace(/\/+$/, '');
   if (nextAuthUrl) {
-    return nextAuthUrl.replace(/\/+$/, '');
+    return nextAuthUrl;
   }
-  return 'http://localhost:3000';
+
+  return configured || 'http://localhost:3000';
 }
 
 function createGmailTransporter() {
   const gmailUser = String(process.env.GMAIL_USER || '').trim();
-  // Strip spaces so 16-char Google App Passwords ("abcd efgh ijkl mnop") work seamlessly
+  // Strip spaces so 16-character Google App Passwords ("abcd efgh ijkl mnop") work seamlessly
   const gmailAppPassword = String(process.env.GMAIL_APP_PASSWORD || '').replace(
     /\s+/g,
     ''
@@ -138,13 +154,17 @@ function buildVerificationEmailHtml({ username, verifyUrl, locale }) {
 </html>`;
 }
 
-export async function sendClientVerificationEmail({
-  to,
+/**
+ * Sends a Gmail verification email containing a clickable verification button
+ * pointing to `${process.env.NEXT_PUBLIC_APP_URL}/api/auth/verify?token=${token}`.
+ */
+export async function sendVerificationEmail(
+  toEmail,
   username,
   token,
-  locale = 'en',
-  requestOrigin = '',
-}) {
+  options = {}
+) {
+  const { locale = 'en', requestOrigin = '' } = options || {};
   const baseUrl = resolvePublicAppUrl(requestOrigin);
   const verifyUrl = `${baseUrl}/api/auth/verify?token=${encodeURIComponent(token)}`;
   const lang = normalizeLocale(locale);
@@ -154,7 +174,7 @@ export async function sendClientVerificationEmail({
 
   if (!configured || !transporter) {
     console.warn(
-      `[Mailer] GMAIL_USER or GMAIL_APP_PASSWORD is not configured. Verification URL for ${to}: ${verifyUrl}`
+      `[Mailer] GMAIL_USER or GMAIL_APP_PASSWORD is not configured in environment variables. Verification URL for ${toEmail}: ${verifyUrl}`
     );
     return {
       sent: false,
@@ -167,7 +187,7 @@ export async function sendClientVerificationEmail({
   try {
     const info = await transporter.sendMail({
       from: `"Star Services" <${gmailUser}>`,
-      to,
+      to: toEmail,
       subject: copy.subject,
       text: `${copy.greeting(username)}\n\n${copy.body}\n\n${verifyUrl}\n\n${copy.footer}`,
       html: buildVerificationEmailHtml({ username, verifyUrl, locale: lang }),
@@ -188,4 +208,14 @@ export async function sendClientVerificationEmail({
       error: error?.message || 'SMTP send failed',
     };
   }
+}
+
+export async function sendClientVerificationEmail({
+  to,
+  username,
+  token,
+  locale = 'en',
+  requestOrigin = '',
+}) {
+  return sendVerificationEmail(to, username, token, { locale, requestOrigin });
 }
