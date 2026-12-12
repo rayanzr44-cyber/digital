@@ -4,6 +4,8 @@ import prisma from '@/lib/prisma';
 import { ASSIGNABLE_ROLES } from '@/lib/permissions';
 import { requireStaffRole } from '@/lib/apiAuth';
 
+export const dynamic = 'force-dynamic';
+
 const USER_SELECT = {
   id: true,
   name: true,

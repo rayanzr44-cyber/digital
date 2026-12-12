@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireStaffRole } from '@/lib/apiAuth';
 
+export const dynamic = 'force-dynamic';
+
 const USER_SELECT = {
   id: true,
   name: true,

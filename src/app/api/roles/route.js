@@ -9,6 +9,8 @@ import {
 import { getAllRolePermissionsFromDb } from '@/lib/rolePermissionsStore';
 import { requireStaffRole } from '@/lib/apiAuth';
 
+export const dynamic = 'force-dynamic';
+
 const CONFIGURABLE_ROLES = ASSIGNABLE_ROLES;
 const ALL_STAFF_ROLES = ['OWNER', ...ASSIGNABLE_ROLES];
 

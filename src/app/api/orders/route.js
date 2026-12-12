@@ -3,6 +3,8 @@ import prisma from '@/lib/prisma';
 import { canUserHandleMessages, requireApiAuth } from '@/lib/apiAuth';
 import { getAuthenticatedClient } from '@/lib/clientAuth';
 
+export const dynamic = 'force-dynamic';
+
 const VALID_STATUSES = new Set(['PENDING', 'ACCEPTED', 'COMPLETED', 'CANCELLED']);
 
 export async function GET(request) {

@@ -3,6 +3,8 @@ import prisma from '@/lib/prisma';
 import { PERMISSIONS, hasPermission } from '@/lib/permissions';
 import { requireApiPermission } from '@/lib/apiAuth';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request) {
   try {
     const { session, errorResponse } = await requireApiPermission(

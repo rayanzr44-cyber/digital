@@ -4,6 +4,8 @@ import path from 'path';
 import { PERMISSIONS, hasPermission } from '@/lib/permissions';
 import { requireApiAuth } from '@/lib/apiAuth';
 
+export const dynamic = 'force-dynamic';
+
 const ALLOWED_MIME_EXT = {
   'image/jpeg': '.jpg',
   'image/jpg': '.jpg',

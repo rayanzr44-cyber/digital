@@ -3,6 +3,8 @@ import prisma from '@/lib/prisma';
 import { ASSIGNABLE_ROLES } from '@/lib/permissions';
 import { requireStaffRole } from '@/lib/apiAuth';
 
+export const dynamic = 'force-dynamic';
+
 const ALL_STAFF_ROLES = ['OWNER', ...ASSIGNABLE_ROLES];
 
 export async function GET(request) {

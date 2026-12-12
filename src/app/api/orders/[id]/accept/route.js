@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { canUserHandleMessages, requireApiAuth } from '@/lib/apiAuth';
 
+export const dynamic = 'force-dynamic';
+
 export async function POST(request, { params }) {
   try {
     const { session, errorResponse } = await requireApiAuth(request);

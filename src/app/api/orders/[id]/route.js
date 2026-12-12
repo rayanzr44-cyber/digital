@@ -3,6 +3,8 @@ import prisma from '@/lib/prisma';
 import { PERMISSIONS, hasPermission } from '@/lib/permissions';
 import { requireApiAuth, requireApiPermission } from '@/lib/apiAuth';
 
+export const dynamic = 'force-dynamic';
+
 const VALID_STATUSES = ['PENDING', 'ACCEPTED', 'COMPLETED', 'CANCELLED'];
 
 export async function GET(request, { params }) {

@@ -7,6 +7,8 @@ import {
   resolveRequestLocale,
 } from '@/lib/authMessages';
 
+export const dynamic = 'force-dynamic';
+
 export async function POST(request) {
   let locale = resolveRequestLocale(request);
 

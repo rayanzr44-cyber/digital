@@ -6,6 +6,8 @@ import {
   requireApiPermission,
 } from '@/lib/apiAuth';
 
+export const dynamic = 'force-dynamic';
+
 const PUBLIC_KEYS = new Set(['store_name', 'currency']);
 
 export async function GET(request) {

@@ -3,6 +3,8 @@ import prisma from '@/lib/prisma';
 import { PERMISSIONS } from '@/lib/permissions';
 import { getAuthenticatedSession, requireApiPermission } from '@/lib/apiAuth';
 
+export const dynamic = 'force-dynamic';
+
 function normalizeDiscountFields(parsedPrice, rawOriginalPrice, rawDiscountPercent) {
   let originalPrice = null;
   let discountPercent = 0;
