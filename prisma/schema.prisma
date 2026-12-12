@@ -20,13 +20,16 @@ model User {
 }
 
 model Client {
-  id           String   @id @default(cuid())
-  username     String   @unique
-  passwordHash String
-  visitCount   Int      @default(1)
-  lastVisitAt  DateTime @default(now())
-  createdAt    DateTime @default(now())
-  orders       Order[]
+  id                String   @id @default(cuid())
+  username          String   @unique
+  email             String   @unique
+  passwordHash      String
+  isVerified        Boolean  @default(false)
+  verificationToken String?  @unique
+  visitCount        Int      @default(1)
+  lastVisitAt       DateTime @default(now())
+  createdAt         DateTime @default(now())
+  orders            Order[]
 }
 
 model RolePermission {

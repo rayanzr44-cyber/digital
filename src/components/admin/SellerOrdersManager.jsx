@@ -133,7 +133,10 @@ export default function SellerOrdersManager({
   const fetchOrders = useCallback(
     async (isInitial = false) => {
       try {
-        const res = await fetch('/api/orders', { cache: 'no-store' });
+        const res = await fetch('/api/orders', {
+          credentials: 'include',
+          cache: 'no-store',
+        });
         if (!res.ok) return;
         const data = await res.json();
         if (Array.isArray(data)) {
@@ -174,12 +177,15 @@ export default function SellerOrdersManager({
       try {
         const res = await fetch(
           `/api/orders/${orderId}/messages?viewer=seller`,
-          { cache: 'no-store' }
+          { credentials: 'include', cache: 'no-store' }
         );
         if (!res.ok) return;
         const data = await res.json();
         if (data?.order) setChatOrder(data.order);
         if (Array.isArray(data?.messages)) setMessages(data.messages);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('star-notifications-sync'));
+        }
       } catch {
         // Ignore transient errors
       } finally {
@@ -245,6 +251,7 @@ export default function SellerOrdersManager({
     try {
       const res = await fetch(`/api/orders/${orderId}/accept`, {
         method: 'POST',
+        credentials: 'include',
       });
       const payload = await res.json();
 
@@ -273,6 +280,7 @@ export default function SellerOrdersManager({
     try {
       const res = await fetch(`/api/orders/${chatOrder.id}`, {
         method: 'PUT',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: 'COMPLETED' }),
       });
@@ -325,6 +333,7 @@ export default function SellerOrdersManager({
     try {
       const res = await fetch(`/api/orders/${chatOrder.id}/messages`, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           content,

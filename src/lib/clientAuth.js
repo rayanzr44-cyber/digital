@@ -8,6 +8,8 @@ export const CLIENT_VISIT_COOKIE = 'client_visit_session';
 export const PUBLIC_CLIENT_SELECT = {
   id: true,
   username: true,
+  email: true,
+  isVerified: true,
   visitCount: true,
   lastVisitAt: true,
   createdAt: true,

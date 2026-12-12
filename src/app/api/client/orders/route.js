@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getAuthenticatedClient } from '@/lib/clientAuth';
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 export async function GET(request) {
   try {
     const client = await getAuthenticatedClient(request);
@@ -9,9 +12,18 @@ export async function GET(request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    const clientOrderWhere = client.email
+      ? {
+          OR: [
+            { clientId: client.id },
+            { customerEmail: { equals: client.email, mode: 'insensitive' } },
+          ],
+        }
+      : { clientId: client.id };
+
     const [orders, settings] = await Promise.all([
       prisma.order.findMany({
-        where: { clientId: client.id },
+        where: clientOrderWhere,
         include: {
           items: {
             include: {

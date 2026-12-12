@@ -4,11 +4,28 @@ const AUTH_ERROR_MESSAGES = {
   en: {
     INVALID_JSON: 'Invalid request format. Please try again.',
     MISSING_CREDENTIALS: 'Please enter both your username/email and password.',
+    MISSING_REGISTER_FIELDS:
+      'Username, email address, and password are all required.',
+    INVALID_USERNAME:
+      'Username must be 3–40 characters using letters, numbers, underscores, dots, or hyphens.',
+    INVALID_EMAIL: 'Please enter a valid email address.',
     INVALID_IDENTIFIER:
-      'Username must be 3–60 characters (letters, numbers, _, ., -) or a valid email address.',
+      'Username must be 3–60 characters or a valid email address.',
     PASSWORD_TOO_SHORT: 'Password must be at least 6 characters long.',
     USERNAME_TAKEN:
-      'This username or email is already registered. Please sign in or choose another.',
+      'This username is already taken. Please choose another username.',
+    EMAIL_TAKEN:
+      'This email address is already registered. Please sign in or verify your inbox.',
+    EMAIL_NOT_VERIFIED:
+      'Your account is not verified yet. Please check your Gmail inbox and click the verification link to activate your account.',
+    VERIFICATION_SENT:
+      'Account created! Please check your Gmail inbox and click the verification link to activate your account.',
+    RESEND_SUCCESS:
+      'A new verification email has been sent. Please check your Gmail inbox (and Spam folder).',
+    MAIL_NOT_CONFIGURED:
+      'Account saved, but email delivery could not be completed right now. Please try resending in a moment.',
+    ALREADY_VERIFIED: 'This account is already verified. You can sign in now.',
+    ACCOUNT_NOT_FOUND: 'No pending account found for that username or email.',
     INVALID_CREDENTIALS: 'Incorrect username/email or password.',
     DB_ERROR:
       'Service is temporarily busy connecting to the database. Please try again in a moment.',
@@ -17,13 +34,32 @@ const AUTH_ERROR_MESSAGES = {
   fr: {
     INVALID_JSON: 'Format de requête invalide. Veuillez réessayer.',
     MISSING_CREDENTIALS:
-      'Veuillez saisir votre nom d’utilisateur / e-mail et votre mot de passe.',
+      'Veuillez saisir votre nom d’utilisateur / email et votre mot de passe.',
+    MISSING_REGISTER_FIELDS:
+      'Le nom d’utilisateur, l’adresse email et le mot de passe sont obligatoires.',
+    INVALID_USERNAME:
+      'Le nom d’utilisateur doit contenir 3 à 40 caractères (lettres, chiffres, _, ., -).',
+    INVALID_EMAIL: 'Veuillez saisir une adresse email valide.',
     INVALID_IDENTIFIER:
-      'Le nom d’utilisateur doit contenir 3 à 60 caractères (lettres, chiffres, _, ., -) ou être un e-mail valide.',
+      'Le nom d’utilisateur doit contenir 3 à 60 caractères ou être un email valide.',
     PASSWORD_TOO_SHORT: 'Le mot de passe doit contenir au moins 6 caractères.',
     USERNAME_TAKEN:
-      'Ce nom d’utilisateur ou cet e-mail est déjà utilisé. Connectez-vous ou choisissez-en un autre.',
-    INVALID_CREDENTIALS: 'Nom d’utilisateur / e-mail ou mot de passe incorrect.',
+      'Ce nom d’utilisateur est déjà pris. Veuillez en choisir un autre.',
+    EMAIL_TAKEN:
+      'Cette adresse email est déjà enregistrée. Connectez-vous ou vérifiez votre boîte de réception.',
+    EMAIL_NOT_VERIFIED:
+      'Votre compte n’est pas encore vérifié. Veuillez consulter votre boîte Gmail et cliquer sur le lien de confirmation.',
+    VERIFICATION_SENT:
+      'Compte créé ! Consultez votre boîte Gmail et cliquez sur le lien de vérification pour activer votre compte.',
+    RESEND_SUCCESS:
+      'Un nouvel email de vérification vient d’être envoyé. Vérifiez votre boîte Gmail (ainsi que les spams).',
+    MAIL_NOT_CONFIGURED:
+      'Compte enregistré, mais l’envoi de l’email a échoué temporairement. Réessayez le renvoi dans un instant.',
+    ALREADY_VERIFIED:
+      'Ce compte est déjà vérifié. Vous pouvez vous connecter.',
+    ACCOUNT_NOT_FOUND:
+      'Aucun compte en attente trouvé pour cet identifiant ou email.',
+    INVALID_CREDENTIALS: 'Nom d’utilisateur / email ou mot de passe incorrect.',
     DB_ERROR:
       'Connexion à la base de données momentanément indisponible. Veuillez réessayer.',
     AUTH_FAILED: 'Échec de l’authentification. Veuillez réessayer.',
@@ -32,12 +68,30 @@ const AUTH_ERROR_MESSAGES = {
     INVALID_JSON: 'صيغة الطلب غير صالحة. يرجى المحاولة مرة أخرى.',
     MISSING_CREDENTIALS:
       'يرجى إدخال اسم المستخدم أو البريد الإلكتروني وكلمة المرور.',
+    MISSING_REGISTER_FIELDS:
+      'اسم المستخدم والبريد الإلكتروني وكلمة المرور مطلوبة جميعاً.',
+    INVALID_USERNAME:
+      'يجب أن يتكون اسم المستخدم من 3 إلى 40 حرفاً (أحرف، أرقام، _، .، -).',
+    INVALID_EMAIL: 'يرجى إدخال عنوان بريد إلكتروني صالح.',
     INVALID_IDENTIFIER:
-      'يجب أن يتكون اسم المستخدم من 3 إلى 60 حرفاً (أحرف، أرقام، _، .، -) أو بريداً إلكترونياً صالحاً.',
+      'يجب أن يتكون اسم المستخدم من 3 إلى 60 حرفاً أو بريداً إلكترونياً صالحاً.',
     PASSWORD_TOO_SHORT: 'يجب أن تتكون كلمة المرور من 6 أحرف على الأقل.',
-    USERNAME_TAKEN:
-      'اسم المستخدم أو البريد الإلكتروني مسجل مسبقاً. يرجى تسجيل الدخول أو اختيار اسم آخر.',
-    INVALID_CREDENTIALS: 'اسم المستخدم / البريد الإلكتروني أو كلمة المرور غير صحيحة.',
+    USERNAME_TAKEN: 'اسم المستخدم هذا مستخدم بالفعل. يرجى اختيار اسم آخر.',
+    EMAIL_TAKEN:
+      'هذا البريد الإلكتروني مسجل مسبقاً. يرجى تسجيل الدخول أو التحقق من بريدك الوارد.',
+    EMAIL_NOT_VERIFIED:
+      'لم يتم تفعيل حسابك بعد. يرجى التحقق من بريد Gmail الخاص بك والضغط على رابط التفعيل.',
+    VERIFICATION_SENT:
+      'تم إنشاء الحساب بنجاح! يرجى فتح صندوق الوارد في Gmail والضغط على رابط التفعيل لتنشيط حسابك.',
+    RESEND_SUCCESS:
+      'تم إرسال رابط تفعيل جديد إلى بريدك الإلكتروني. يرجى التحقق من صندوق الوارد في Gmail.',
+    MAIL_NOT_CONFIGURED:
+      'تم حفظ الحساب، ولكن تعذر إرسال رسالة التفعيل حالياً. يرجى إعادة المحاولة بعد لحظات.',
+    ALREADY_VERIFIED: 'هذا الحساب مفعل بالفعل. يمكنك تسجيل الدخول الآن.',
+    ACCOUNT_NOT_FOUND:
+      'لم يتم العثور على حساب بانتظار التفعيل بهذا الاسم أو البريد الإلكتروني.',
+    INVALID_CREDENTIALS:
+      'اسم المستخدم / البريد الإلكتروني أو كلمة المرور غير صحيحة.',
     DB_ERROR:
       'تعذر الاتصال بقاعدة البيانات مؤقتاً. يرجى المحاولة مرة أخرى بعد لحظات.',
     AUTH_FAILED: 'تعذر إتمام عملية المصادقة. يرجى المحاولة مرة أخرى.',
@@ -54,19 +108,23 @@ export function resolveRequestLocale(request, bodyLocale) {
 export function getAuthErrorMessage(code, locale = 'en') {
   const lang = normalizeLocale(locale);
   const dict = AUTH_ERROR_MESSAGES[lang] || AUTH_ERROR_MESSAGES.en;
-  return dict[code] || AUTH_ERROR_MESSAGES.en[code] || AUTH_ERROR_MESSAGES.en.AUTH_FAILED;
+  return (
+    dict[code] ||
+    AUTH_ERROR_MESSAGES.en[code] ||
+    AUTH_ERROR_MESSAGES.en.AUTH_FAILED
+  );
 }
 
-// Accepts either a clean username (3-60 chars, ASCII or Unicode letters/digits/._-) OR a standard email address (up to 120 chars)
-const USERNAME_PATTERN = /^[\p{L}\p{N}_.-]{3,60}$/u;
+const USERNAME_ONLY_PATTERN = /^[\p{L}\p{N}_.-]{3,40}$/u;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-export function isValidRegistrationIdentifier(value) {
+export function isValidUsername(value) {
+  if (typeof value !== 'string') return false;
+  return USERNAME_ONLY_PATTERN.test(value.trim());
+}
+
+export function isValidEmail(value) {
   if (typeof value !== 'string') return false;
   const trimmed = value.trim();
-  if (trimmed.length < 3 || trimmed.length > 120) return false;
-  if (trimmed.includes('@')) {
-    return EMAIL_PATTERN.test(trimmed);
-  }
-  return USERNAME_PATTERN.test(trimmed);
+  return trimmed.length <= 120 && EMAIL_PATTERN.test(trimmed);
 }

@@ -12,6 +12,8 @@ import {
   KeyRound,
   X,
   MessageSquare,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import {
   ASSIGNABLE_ROLES,
@@ -38,6 +40,7 @@ export default function StaffRoleManager({ currentUser }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showCreatePassword, setShowCreatePassword] = useState(false);
   const [role, setRole] = useState('CATALOG_MANAGER');
   const [initialMessagesAccess, setInitialMessagesAccess] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -45,6 +48,7 @@ export default function StaffRoleManager({ currentUser }) {
   // Password reset & permissions inline state
   const [resetUserId, setResetUserId] = useState(null);
   const [newPassword, setNewPassword] = useState('');
+  const [showResetPassword, setShowResetPassword] = useState(false);
   const [savingRoleFor, setSavingRoleFor] = useState(null);
   const [togglingMsgFor, setTogglingMsgFor] = useState(null);
   const [savingMatrix, setSavingMatrix] = useState(false);
@@ -364,16 +368,33 @@ export default function StaffRoleManager({ currentUser }) {
             >
               Initial Password *
             </label>
-            <input
-              id="emp-pass"
-              type="password"
-              required
-              minLength={6}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Minimum 6 characters"
-              className="focus-ring h-10 w-full rounded-xl border border-line-subtle bg-elevated/80 px-3.5 text-xs text-ink-primary placeholder:text-ink-muted"
-            />
+            <div className="relative">
+              <input
+                id="emp-pass"
+                type={showCreatePassword ? 'text' : 'password'}
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Minimum 6 characters"
+                className="focus-ring h-10 w-full rounded-xl border border-line-subtle bg-elevated/80 ps-3.5 pe-10 text-xs text-ink-primary placeholder:text-ink-muted"
+              />
+              <button
+                type="button"
+                onClick={() => setShowCreatePassword((prev) => !prev)}
+                aria-label={
+                  showCreatePassword ? 'Hide password' : 'Show password'
+                }
+                title={showCreatePassword ? 'Hide password' : 'Show password'}
+                className="focus-ring absolute end-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface hover:text-ink-primary"
+              >
+                {showCreatePassword ? (
+                  <EyeOff className="h-4 w-4" strokeWidth={1.85} />
+                ) : (
+                  <Eye className="h-4 w-4" strokeWidth={1.85} />
+                )}
+              </button>
+            </div>
           </div>
 
           <div className="space-y-1.5">
@@ -579,6 +600,7 @@ export default function StaffRoleManager({ currentUser }) {
                             onClick={() => {
                               setResetUserId(isResetting ? null : staff.id);
                               setNewPassword('');
+                              setShowResetPassword(false);
                             }}
                             title="Reset password"
                             className="focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-line-subtle bg-elevated/70 px-3 text-xs text-ink-secondary hover:border-line-strong hover:text-ink-primary sm:min-h-[36px]"
@@ -601,14 +623,37 @@ export default function StaffRoleManager({ currentUser }) {
 
                     {isResetting && !isOwnerAccount && (
                       <div className="mt-3 flex items-center gap-2 border-t border-line-subtle pt-3">
-                        <input
-                          type="password"
-                          minLength={6}
-                          value={newPassword}
-                          onChange={(e) => setNewPassword(e.target.value)}
-                          placeholder="New password (min 6 chars)"
-                          className="focus-ring h-9 flex-1 rounded-xl border border-line-subtle bg-elevated px-3 text-xs text-ink-primary"
-                        />
+                        <div className="relative flex-1">
+                          <input
+                            type={showResetPassword ? 'text' : 'password'}
+                            minLength={6}
+                            value={newPassword}
+                            onChange={(e) => setNewPassword(e.target.value)}
+                            placeholder="New password (min 6 chars)"
+                            className="focus-ring h-9 w-full rounded-xl border border-line-subtle bg-elevated ps-3 pe-10 text-xs text-ink-primary"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowResetPassword((prev) => !prev)}
+                            aria-label={
+                              showResetPassword
+                                ? 'Hide password'
+                                : 'Show password'
+                            }
+                            title={
+                              showResetPassword
+                                ? 'Hide password'
+                                : 'Show password'
+                            }
+                            className="focus-ring absolute end-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface hover:text-ink-primary"
+                          >
+                            {showResetPassword ? (
+                              <EyeOff className="h-3.5 w-3.5" strokeWidth={1.85} />
+                            ) : (
+                              <Eye className="h-3.5 w-3.5" strokeWidth={1.85} />
+                            )}
+                          </button>
+                        </div>
                         <button
                           type="button"
                           disabled={isBusy}

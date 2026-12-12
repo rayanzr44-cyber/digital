@@ -1,7 +1,8 @@
 'use client';
 
-import React from 'react';
+import React, { Suspense } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { ArrowLeft, Globe, Moon, Sun } from 'lucide-react';
 import { ThemeProvider, useTheme } from '@/context/ThemeContext';
 import { LanguageProvider, useLanguage } from '@/context/LanguageContext';
@@ -9,6 +10,21 @@ import { ClientAuthProvider } from '@/context/ClientAuthContext';
 import { UnifiedAuthCard } from '@/components/store/ClientAuthModal';
 import { LOCALE_OPTIONS } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+
+function LoginCardWithParams() {
+  const searchParams = useSearchParams();
+  const verifiedStatus = searchParams?.get('verified') || null;
+  const modeParam = searchParams?.get('mode');
+  const initialMode = modeParam === 'register' ? 'register' : 'login';
+
+  return (
+    <UnifiedAuthCard
+      standalone
+      initialMode={initialMode}
+      verifiedStatus={verifiedStatus}
+    />
+  );
+}
 
 function UnifiedLoginScreen() {
   const { theme, toggleTheme } = useTheme();
@@ -68,7 +84,9 @@ function UnifiedLoginScreen() {
         </div>
       </div>
 
-      <UnifiedAuthCard standalone />
+      <Suspense fallback={<UnifiedAuthCard standalone />}>
+        <LoginCardWithParams />
+      </Suspense>
     </div>
   );
 }

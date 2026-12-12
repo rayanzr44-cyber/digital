@@ -21,6 +21,7 @@ const ClientAuthContext = createContext({
   closeAuthModal: () => {},
   login: async () => {},
   register: async () => {},
+  resendVerification: async () => {},
   logout: async () => {},
   refreshClient: async () => {},
 });
@@ -119,9 +120,13 @@ export function ClientAuthProvider({ children }) {
     });
     const payload = await safeParseJson(res);
     if (!res.ok) {
-      throw new Error(
+      const authError = new Error(
         payload?.error || `Sign in failed (HTTP ${res.status})`
       );
+      authError.code = payload?.code || null;
+      authError.requiresVerification = Boolean(payload?.requiresVerification);
+      authError.email = payload?.email || '';
+      throw authError;
     }
 
     if (payload?.accountType === 'STAFF' && payload?.user) {
@@ -139,25 +144,59 @@ export function ClientAuthProvider({ children }) {
     return payload;
   }, []);
 
-  const register = useCallback(async (username, password, locale = 'en') => {
-    const res = await fetch('/api/auth/register', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password, locale }),
-    });
-    const payload = await safeParseJson(res);
-    if (!res.ok) {
-      throw new Error(
-        payload?.error || `Registration failed (HTTP ${res.status})`
-      );
-    }
-    setAccountType('CLIENT');
-    setClient(payload?.client || null);
-    setStaffUser(null);
-    setAuthModalOpen(false);
-    return payload;
-  }, []);
+  const register = useCallback(
+    async (username, email, password, locale = 'en') => {
+      const res = await fetch('/api/client/register', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, email, password, locale }),
+      });
+      const payload = await safeParseJson(res);
+      if (!res.ok) {
+        const regError = new Error(
+          payload?.error || `Registration failed (HTTP ${res.status})`
+        );
+        regError.code = payload?.code || null;
+        throw regError;
+      }
+
+      if (payload?.requiresVerification) {
+        return payload;
+      }
+
+      setAccountType('CLIENT');
+      setClient(payload?.client || null);
+      setStaffUser(null);
+      setAuthModalOpen(false);
+      return payload;
+    },
+    []
+  );
+
+  const resendVerification = useCallback(
+    async (identifierOrEmail, locale = 'en') => {
+      const trimmed = String(identifierOrEmail || '').trim();
+      const bodyPayload = trimmed.includes('@')
+        ? { email: trimmed, locale }
+        : { identifier: trimmed, locale };
+
+      const res = await fetch('/api/auth/resend-verification', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bodyPayload),
+      });
+      const payload = await safeParseJson(res);
+      if (!res.ok) {
+        throw new Error(
+          payload?.error || `Failed to resend email (HTTP ${res.status})`
+        );
+      }
+      return payload;
+    },
+    []
+  );
 
   const logout = useCallback(async () => {
     try {
@@ -187,6 +226,7 @@ export function ClientAuthProvider({ children }) {
       closeAuthModal,
       login,
       register,
+      resendVerification,
       logout,
       refreshClient,
     }),
@@ -202,6 +242,7 @@ export function ClientAuthProvider({ children }) {
       closeAuthModal,
       login,
       register,
+      resendVerification,
       logout,
       refreshClient,
     ]

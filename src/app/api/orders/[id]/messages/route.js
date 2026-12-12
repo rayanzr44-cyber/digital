@@ -5,6 +5,9 @@ import {
   getAuthenticatedSession,
 } from '@/lib/apiAuth';
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 const MAX_ATTACHMENT_BYTES = 3 * 1024 * 1024; // 3MB strict limit
 
 const ALLOWED_MIME_TYPES = {
@@ -127,7 +130,11 @@ export async function GET(request, { params }) {
     }
 
     // Automatically mark messages from the other party as read when the chat is opened
-    if (viewer === 'seller' && isSeller && canUserHandleMessages(session.user)) {
+    if (
+      (viewer === 'seller' || (!viewer && isSeller)) &&
+      isSeller &&
+      canUserHandleMessages(session.user)
+    ) {
       await prisma.message.updateMany({
         where: {
           orderId: id,
@@ -136,7 +143,7 @@ export async function GET(request, { params }) {
         },
         data: { isRead: true },
       });
-    } else if (viewer === 'client') {
+    } else if ((viewer === 'client' || !viewer) && !isSeller) {
       await prisma.message.updateMany({
         where: {
           orderId: id,

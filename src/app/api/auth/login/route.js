@@ -51,7 +51,7 @@ export async function POST(request) {
       );
     }
 
-    // 1. Check Staff / Admin `User` table first (case-insensitive email or username/name)
+    // 1. Check Staff / Admin `User` table first (auto-verified, bypasses Client email check)
     const staffCandidates = await prisma.user.findMany({
       where: {
         OR: [
@@ -101,13 +101,13 @@ export async function POST(request) {
       }
     }
 
-    // 2. Not matched as Staff -> check `Client` table (case-insensitive username/email)
+    // 2. Check `Client` table by username OR email (case-insensitive)
     const clientRecord = await prisma.client.findFirst({
       where: {
-        username: {
-          equals: rawIdentifier,
-          mode: 'insensitive',
-        },
+        OR: [
+          { username: { equals: rawIdentifier, mode: 'insensitive' } },
+          { email: { equals: rawIdentifier, mode: 'insensitive' } },
+        ],
       },
     });
 
@@ -117,6 +117,20 @@ export async function POST(request) {
         clientRecord.passwordHash
       );
       if (validClientPass) {
+        // Block unverified Client accounts and prompt them to verify via Gmail
+        if (!clientRecord.isVerified) {
+          return NextResponse.json(
+            {
+              code: 'EMAIL_NOT_VERIFIED',
+              requiresVerification: true,
+              email: clientRecord.email,
+              username: clientRecord.username,
+              error: getAuthErrorMessage('EMAIL_NOT_VERIFIED', locale),
+            },
+            { status: 403 }
+          );
+        }
+
         let updatedClient = clientRecord;
         try {
           updatedClient = await prisma.client.update({
@@ -128,10 +142,15 @@ export async function POST(request) {
             select: PUBLIC_CLIENT_SELECT,
           });
         } catch (visitErr) {
-          console.warn('Non-fatal visitCount update error on login:', visitErr?.message);
+          console.warn(
+            'Non-fatal visitCount update error on login:',
+            visitErr?.message
+          );
           updatedClient = {
             id: clientRecord.id,
             username: clientRecord.username,
+            email: clientRecord.email,
+            isVerified: clientRecord.isVerified,
             visitCount: clientRecord.visitCount,
             lastVisitAt: clientRecord.lastVisitAt,
             createdAt: clientRecord.createdAt,
@@ -178,7 +197,8 @@ export async function POST(request) {
     );
   } catch (error) {
     const isDbError =
-      typeof error?.code === 'string' && error.code.startsWith('P1');
+      (typeof error?.code === 'string' && error.code.startsWith('P1')) ||
+      error?.name === 'PrismaClientInitializationError';
     console.error('Error during unified login:', error);
 
     return NextResponse.json(

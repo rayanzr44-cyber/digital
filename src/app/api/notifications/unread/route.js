@@ -6,51 +6,65 @@ import {
 } from '@/lib/apiAuth';
 import { getAuthenticatedClient } from '@/lib/clientAuth';
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
+const NO_STORE_HEADERS = {
+  'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+};
+
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
-    const scope = (searchParams.get('scope') || '').trim().toLowerCase();
+    const requestedScope = (searchParams.get('scope') || '').trim().toLowerCase();
 
-    if (scope === 'seller') {
-      const session = await getAuthenticatedSession(request);
-      if (!session?.user || !canUserHandleMessages(session.user)) {
+    // Auto-detect Staff vs Client from the unified session cookie unless scope explicitly forces 'client'
+    const staffSession =
+      requestedScope === 'client'
+        ? null
+        : await getAuthenticatedSession(request);
+
+    if (requestedScope === 'seller' || staffSession?.user) {
+      if (!staffSession?.user || !canUserHandleMessages(staffSession.user)) {
         return NextResponse.json(
-          { unreadCount: 0, latestOrderIds: [], items: [] },
-          { headers: { 'Cache-Control': 'no-store, max-age=0' } }
+          { scope: 'seller', unreadCount: 0, latestOrderIds: [], items: [] },
+          { headers: NO_STORE_HEADERS }
         );
       }
 
       const whereOrder =
-        session.user.role === 'OWNER'
-          ? { status: 'ACCEPTED' }
-          : { status: 'ACCEPTED', assignedToId: session.user.id };
+        staffSession.user.role === 'OWNER'
+          ? { status: { in: ['PENDING', 'ACCEPTED', 'COMPLETED'] } }
+          : {
+              status: { in: ['ACCEPTED', 'COMPLETED'] },
+              assignedToId: staffSession.user.id,
+            };
 
-      const unreadMessages = await prisma.message.findMany({
-        where: {
-          senderRole: 'CLIENT',
-          isRead: false,
-          order: whereOrder,
-        },
-        select: {
-          id: true,
-          orderId: true,
-          senderName: true,
-          content: true,
-          attachmentType: true,
-          attachmentName: true,
-          createdAt: true,
-        },
-        orderBy: { createdAt: 'desc' },
-        take: 25,
-      });
+      const whereUnreadSeller = {
+        senderRole: 'CLIENT',
+        isRead: false,
+        order: whereOrder,
+      };
 
-      const unreadCount = await prisma.message.count({
-        where: {
-          senderRole: 'CLIENT',
-          isRead: false,
-          order: whereOrder,
-        },
-      });
+      const [unreadMessages, unreadCount] = await Promise.all([
+        prisma.message.findMany({
+          where: whereUnreadSeller,
+          select: {
+            id: true,
+            orderId: true,
+            senderName: true,
+            content: true,
+            attachmentType: true,
+            attachmentName: true,
+            createdAt: true,
+          },
+          orderBy: { createdAt: 'desc' },
+          take: 25,
+        }),
+        prisma.message.count({
+          where: whereUnreadSeller,
+        }),
+      ]);
 
       const seenOrders = new Set();
       const items = [];
@@ -68,28 +82,37 @@ export async function GET(request) {
           latestOrderIds: Array.from(seenOrders),
           items: items.slice(0, 8),
         },
-        { headers: { 'Cache-Control': 'no-store, max-age=0' } }
+        { headers: NO_STORE_HEADERS }
       );
     }
 
-    // Default / Client scope
+    // Client scope (explicit ?scope=client or auto-detected logged-in Client)
     const client = await getAuthenticatedClient(request);
     if (!client) {
       return NextResponse.json(
         { scope: 'client', unreadCount: 0, latestOrderIds: [], items: [] },
-        { headers: { 'Cache-Control': 'no-store, max-age=0' } }
+        { headers: NO_STORE_HEADERS }
       );
     }
 
+    const clientOrderFilter = client.email
+      ? {
+          OR: [
+            { clientId: client.id },
+            { customerEmail: { equals: client.email, mode: 'insensitive' } },
+          ],
+        }
+      : { clientId: client.id };
+
+    const whereUnreadClient = {
+      senderRole: 'SELLER',
+      isRead: false,
+      order: clientOrderFilter,
+    };
+
     const [unreadMessages, unreadCount] = await Promise.all([
       prisma.message.findMany({
-        where: {
-          senderRole: 'SELLER',
-          isRead: false,
-          order: {
-            clientId: client.id,
-          },
-        },
+        where: whereUnreadClient,
         select: {
           id: true,
           orderId: true,
@@ -103,13 +126,7 @@ export async function GET(request) {
         take: 25,
       }),
       prisma.message.count({
-        where: {
-          senderRole: 'SELLER',
-          isRead: false,
-          order: {
-            clientId: client.id,
-          },
-        },
+        where: whereUnreadClient,
       }),
     ]);
 
@@ -129,13 +146,13 @@ export async function GET(request) {
         latestOrderIds: Array.from(seenOrders),
         items: items.slice(0, 8),
       },
-      { headers: { 'Cache-Control': 'no-store, max-age=0' } }
+      { headers: NO_STORE_HEADERS }
     );
   } catch (error) {
     console.error('Error fetching unread notifications:', error);
     return NextResponse.json(
       { unreadCount: 0, latestOrderIds: [], items: [] },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 }

@@ -31,10 +31,11 @@ export default function NotificationBell({
   const pollUnread = useCallback(async () => {
     if (!enabled) return;
     try {
-      const res = await fetch(
-        `/api/notifications/unread?scope=${encodeURIComponent(scope)}`,
-        { credentials: 'include', cache: 'no-store' }
-      );
+      const res = await fetch('/api/notifications/unread', {
+        method: 'GET',
+        credentials: 'include',
+        cache: 'no-store',
+      });
       if (!res.ok) return;
       const data = await res.json();
 
@@ -66,7 +67,7 @@ export default function NotificationBell({
     } catch {
       // Ignore transient polling failures
     }
-  }, [enabled, scope]);
+  }, [enabled]);
 
   useEffect(() => {
     if (!enabled) {
@@ -80,7 +81,24 @@ export default function NotificationBell({
 
     pollUnread();
     const timer = window.setInterval(pollUnread, 5000);
-    return () => window.clearInterval(timer);
+
+    const handleImmediateSync = () => {
+      pollUnread();
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        pollUnread();
+      }
+    };
+
+    window.addEventListener('star-notifications-sync', handleImmediateSync);
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('star-notifications-sync', handleImmediateSync);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
   }, [enabled, pollUnread]);
 
   // Auto-dismiss toast after 7 seconds

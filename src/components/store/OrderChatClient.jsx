@@ -110,7 +110,7 @@ function OrderChatWorkspace({ orderId }) {
       try {
         const res = await fetch(
           `/api/orders/${orderId}/messages?viewer=client`,
-          { cache: 'no-store' }
+          { credentials: 'include', cache: 'no-store' }
         );
         if (res.status === 404) {
           setNotFound(true);
@@ -124,6 +124,10 @@ function OrderChatWorkspace({ orderId }) {
         if (data?.storeName) setStoreName(data.storeName);
         if (data?.currency) setCurrency(data.currency);
         setNotFound(false);
+
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('star-notifications-sync'));
+        }
       } catch {
         // Keep current UI state on transient polling failures
       } finally {
@@ -190,6 +194,7 @@ function OrderChatWorkspace({ orderId }) {
     try {
       const res = await fetch(`/api/orders/${orderId}/messages`, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           content,

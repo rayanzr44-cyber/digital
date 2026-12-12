@@ -11,6 +11,8 @@ export function buildApiManifest() {
       health: 'GET /api',
       auth: {
         register: 'POST /api/auth/register',
+        verify: 'GET /api/auth/verify?token=',
+        resendVerification: 'POST /api/auth/resend-verification',
         login: 'POST /api/auth/login',
         logout: 'POST /api/auth/logout',
         me: 'GET /api/auth/me',
@@ -48,7 +50,7 @@ export function buildApiManifest() {
         adminAnalytics: 'GET /api/admin/clients',
       },
       notifications: {
-        unread: 'GET /api/notifications/unread?scope=client|seller',
+        unread: 'GET /api/notifications/unread',
       },
       users: {
         list: 'GET /api/users',
